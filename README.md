@@ -5,7 +5,7 @@ gráfica em **Python + GTK4 + Libadwaita (PyGObject)**. Tarefas privilegiadas
 usam **pkexec** (uma senha por lote); AUR, AppImages e fixes rodam na sessão do
 usuário, com **askpass gráfico** quando o sudo é necessário.
 
-**Versão atual:** `v2.0.0-rc3` (release candidate da migração GTK4).
+**Versão atual:** `v2.0.0-rc4` (release candidate da migração GTK4).
 
 ## Como usar
 
@@ -51,11 +51,14 @@ num editor). Se a pasta for movida ou apagada, o atalho deixa de funcionar.
   avulso** para a linha “Instalar AppImage avulso”. Sem o Gear Lever instalado
   também funciona; desligando o switch, volta a `~/.local/bin`.
 - **Sistema e serviços**: tweaks individuais e blocos para Virt-Manager, Samba
-  e CUPS/Avahi.
+  e CUPS/Avahi. No **CachyOS**, os ajustes que a distro já configura
+  (sysctl, limites de áudio, fstrim e timeout de desligamento) ficam ocultos
+  para não sobrescrever o tuning dela, e o `MAKEFLAGS` do `makepkg` não é
+  reescrito; no **Arch Linux** nada muda.
 - **Correções e wallpapers**: regra PipeWire para o microfone do ZapZap,
   wrapper do DaVinci Resolve com seleção de monitor via `niri` e download de
   wallpapers com barra de progresso.
-- **Qualidade**: 91 testes automatizados; cada execução gera um log em
+- **Qualidade**: 100 testes automatizados; cada execução gera um log em
   `/tmp/arch-setup-<data>-<hora>.log`.
 
 ## Licença

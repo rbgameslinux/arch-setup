@@ -9,6 +9,7 @@ from pathlib import Path
 
 from gi.repository import Adw, GLib, Gtk
 
+from arch_setup.backend import distro as distro_mod
 from arch_setup.backend.privileged import (
     AUDIO_LIMITS_CONTENT,
     DEFAULT_ENV_VARS,
@@ -27,6 +28,33 @@ TWEAK_ACTIONS: dict[str, str] = {
     "fstrim": "enable_fstrim",
     "systemd_timeout": "configure_systemd_timeout",
 }
+
+# Tweaks que o CachyOS já configura de fábrica. Aplicá-los duplicaria ou
+# sobrescreveria o tuning da distro (swappiness=100, limites de áudio próprios,
+# fstrim já habilitado e timeout de desligamento de 10s), então ficam ocultos
+# apenas nessa distro. No Arch Linux nada muda.
+CACHYOS_PRECONFIGURED_TWEAKS: tuple[str, ...] = (
+    "sysctl",
+    "audio_limits",
+    "fstrim",
+    "systemd_timeout",
+)
+
+
+def hidden_tweak_keys(*, cachyos: bool | None = None) -> set[str]:
+    """Retorna os tweaks que devem ficar ocultos na distro atual."""
+    if cachyos is None:
+        cachyos = distro_mod.is_cachyos()
+    if cachyos:
+        return set(CACHYOS_PRECONFIGURED_TWEAKS)
+    return set()
+
+
+def visible_tweaks(hidden: set[str] | None = None) -> tuple[TweakItem, ...]:
+    """Retorna os tweaks visíveis, preservando a ordem do catálogo."""
+    if hidden is None:
+        hidden = hidden_tweak_keys()
+    return tuple(item for item in SYSTEM_TWEAKS if item.key not in hidden)
 
 
 def _read_text(path: Path) -> str:
@@ -117,6 +145,7 @@ class SystemPage(Adw.PreferencesPage):
         self.set_icon_name("preferences-system-symbolic")
 
         self._tweaks: dict[str, TweakItem] = {item.key: item for item in SYSTEM_TWEAKS}
+        self._hidden_keys = hidden_tweak_keys()
         self._switch_rows: dict[str, Adw.SwitchRow] = {}
         self._build_ui()
         GLib.idle_add(self._refresh_state)
@@ -131,7 +160,7 @@ class SystemPage(Adw.PreferencesPage):
                 "Ajustes já presentes aparecem desmarcados."
             ),
         )
-        for tweak in SYSTEM_TWEAKS:
+        for tweak in visible_tweaks(self._hidden_keys):
             row = Adw.SwitchRow(
                 title=escape_label(tweak.title),
                 subtitle=escape_label(tweak.description),
@@ -140,6 +169,19 @@ class SystemPage(Adw.PreferencesPage):
             self._switch_rows[tweak.key] = row
             tweaks_group.add(row)
         self.add(tweaks_group)
+
+        if self._hidden_keys:
+            hidden_titles = [
+                tweak.title for tweak in SYSTEM_TWEAKS if tweak.key in self._hidden_keys
+            ]
+            hidden_group = Adw.PreferencesGroup(
+                title="Ajustes já configurados pelo CachyOS",
+                description="Ocultados para não sobrescrever o tuning da distro.",
+            )
+            hidden_row = Adw.ActionRow(title=escape_label(", ".join(hidden_titles)))
+            hidden_row.set_activatable(False)
+            hidden_group.add(hidden_row)
+            self.add(hidden_group)
 
         action_group = Adw.PreferencesGroup()
         apply_row = Adw.ActionRow(
@@ -170,10 +212,13 @@ class SystemPage(Adw.PreferencesPage):
         return GLib.SOURCE_REMOVE
 
     def build_tasks(self) -> list[PrivilegedTask]:
-        """Build the privileged tasks for the enabled tweaks."""
+        """Build the privileged tasks for the enabled, visible tweaks."""
         tasks: list[PrivilegedTask] = []
-        for key, action in TWEAK_ACTIONS.items():
-            if not self._switch_rows[key].get_active():
+        for key, row in self._switch_rows.items():
+            if not row.get_active():
+                continue
+            action = TWEAK_ACTIONS.get(key)
+            if not action:
                 continue
             tasks.append(PrivilegedTask(action, self._tweaks[key].title))
         return tasks

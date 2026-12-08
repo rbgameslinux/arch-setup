@@ -17,6 +17,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from arch_setup.backend import appimages as appimages_mod
 from arch_setup.backend import aur as aur_mod
+from arch_setup.backend import distro as distro_mod
 from arch_setup.backend import gearlever as gearlever_mod
 from arch_setup.backend import search as search_mod
 from arch_setup.backend.runner import (
@@ -679,14 +680,17 @@ class PackagesPage(Adw.PreferencesPage):
 
         # ── Stage 1: Privileged — pacman install base + repo ──
         priv_tasks: list[PrivilegedTask] = []
-        cores = detect_cpu_cores()
-        priv_tasks.append(
-            PrivilegedTask(
-                "configure_makepkg_jobs",
-                f"Configurar MAKEFLAGS=-j{cores}",
-                {"cores": cores},
+        # O CachyOS já define MAKEFLAGS="-j$(nproc)" em /etc/makepkg.conf.
+        # No Arch Linux mantemos o ajuste que o app sempre fez.
+        if not distro_mod.is_cachyos():
+            cores = detect_cpu_cores()
+            priv_tasks.append(
+                PrivilegedTask(
+                    "configure_makepkg_jobs",
+                    f"Configurar MAKEFLAGS=-j{cores}",
+                    {"cores": cores},
+                )
             )
-        )
         priv_tasks.append(
             PrivilegedTask(
                 "pacman_install",
