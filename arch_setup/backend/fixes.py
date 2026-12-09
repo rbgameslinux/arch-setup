@@ -99,7 +99,12 @@ def revert_zapzap_fix(logger: TaskLogger) -> bool:
 RESOLVE_BIN = Path("/opt/resolve/bin/resolve")
 WRAPPER_PATH = Path.home() / ".local" / "bin" / "resolve"
 DESKTOP_DIR = Path.home() / ".local" / "share" / "applications"
-DESKTOP_FILE = DESKTOP_DIR / "com.blackmagicdesign.resolve.desktop"
+# O dock fixa pelo ID "DaVinciResolve" (arquivo do pacote). Mantemos esse ID
+# como entrada canônica, agora apontando para o wrapper.
+DESKTOP_FILE = DESKTOP_DIR / "DaVinciResolve.desktop"
+# Entrada oficial da Blackmagic: continua como handler de MIME, mas oculta no
+# menu para não duplicar o item "DaVinci Resolve".
+LEGACY_DESKTOP_FILE = DESKTOP_DIR / "com.blackmagicdesign.resolve.desktop"
 NIRI_CONFIG = Path.home() / ".config" / "niri" / "config.kdl"
 ASKPASS_SCRIPT = Path(__file__).resolve().parent.parent / "ui" / "askpass.py"
 
@@ -300,12 +305,116 @@ Terminal=false
 MimeType=application/x-resolveproj;
 Icon=/opt/resolve/graphics/DV_Resolve.png
 StartupNotify=true
+StartupWMClass=resolve
 Name[en_US]=DaVinci Resolve
 """
 
+LEGACY_DESKTOP_ENTRY_TEMPLATE = DESKTOP_ENTRY_TEMPLATE + "NoDisplay=true\n"
+
+
+def _desktop_entry_uses_wrapper(text: str) -> bool:
+    return any(
+        line.startswith("Exec=") and str(WRAPPER_PATH) in line
+        for line in text.splitlines()
+    )
+
+
+def _desktop_key(text: str, key: str) -> str | None:
+    match = re.search(rf"^{re.escape(key)}=(.*)$", text, flags=re.MULTILINE)
+    return match.group(1).strip() if match else None
+
+
+def _upsert_desktop_entry(
+    text: str, updates: dict[str, str], remove: tuple[str, ...] = ()
+) -> str:
+    """Atualiza chaves do grupo [Desktop Entry] preservando o restante."""
+    lines = text.splitlines()
+    try:
+        start = next(
+            i for i, line in enumerate(lines) if line.strip() == "[Desktop Entry]"
+        )
+    except StopIteration:
+        lines.insert(0, "[Desktop Entry]")
+        start = 0
+
+    end = len(lines)
+    for i in range(start + 1, len(lines)):
+        stripped = lines[i].strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            end = i
+            break
+
+    remove_set = set(remove)
+    seen: set[str] = set()
+    group: list[str] = []
+    for line in lines[start + 1:end]:
+        if "=" not in line or line.lstrip().startswith("#"):
+            group.append(line)
+            continue
+        key = line.split("=", 1)[0].strip()
+        if key in remove_set:
+            continue
+        if key in updates:
+            group.append(f"{key}={updates[key]}")
+            seen.add(key)
+        else:
+            group.append(line)
+
+    for key, value in updates.items():
+        if key in seen:
+            continue
+        insert_at = len(group)
+        while insert_at > 0 and not group[insert_at - 1].strip():
+            insert_at -= 1
+        group.insert(insert_at, f"{key}={value}")
+
+    return "\n".join(lines[: start + 1] + group + lines[end:]) + "\n"
+
+
+def _configure_resolve_desktop(
+    path: Path, *, hide: bool, logger: TaskLogger
+) -> None:
+    template = LEGACY_DESKTOP_ENTRY_TEMPLATE if hide else DESKTOP_ENTRY_TEMPLATE
+    if not path.exists():
+        path.write_text(template.format(wrapper=WRAPPER_PATH), encoding="utf-8")
+        logger.info(f".desktop criado: {path}")
+        return
+
+    existing = path.read_text(encoding="utf-8")
+    updates = {"Exec": f"{WRAPPER_PATH} %u"}
+    remove: list[str] = []
+    if hide:
+        updates["NoDisplay"] = "true"
+        remove.append("Hidden")
+    else:
+        updates["StartupWMClass"] = "resolve"
+        remove.extend(("NoDisplay", "Hidden"))
+
+    updated = _upsert_desktop_entry(existing, updates, tuple(remove))
+    if updated == existing:
+        logger.warn(f".desktop já correto — pulando: {path}")
+        return
+    path.write_text(updated, encoding="utf-8")
+    logger.info(f".desktop atualizado: {path}")
+
 
 def resolve_fix_is_applied() -> bool:
-    return WRAPPER_PATH.is_file()
+    if not WRAPPER_PATH.is_file():
+        return False
+    if not DESKTOP_FILE.is_file() or not LEGACY_DESKTOP_FILE.is_file():
+        return False
+    try:
+        canonical = DESKTOP_FILE.read_text(encoding="utf-8")
+        legacy = LEGACY_DESKTOP_FILE.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return (
+        _desktop_entry_uses_wrapper(canonical)
+        and _desktop_key(canonical, "NoDisplay") != "true"
+        and _desktop_key(canonical, "Hidden") != "true"
+        and _desktop_entry_uses_wrapper(legacy)
+        and _desktop_key(legacy, "NoDisplay") == "true"
+    )
 
 
 def get_niri_outputs() -> list[str]:
@@ -317,10 +426,16 @@ def get_niri_outputs() -> list[str]:
         )
         outputs: list[str] = []
         for line in proc.stdout.splitlines():
-            # Lines like: "Output "DP-1" (connected, ...)"
-            m = re.match(r'Output\s+"([^"]+)"', line.strip())
-            if m:
-                outputs.append(m.group(1))
+            # Formato antigo: Output "DP-1" (connected: yes, ...)
+            # Formato niri 26.04: Output "LG ... 0x01010101" (HDMI-A-2)
+            m = re.match(r'Output\s+"([^"]+)"(?:\s+\(([^)]*)\))?', line.strip())
+            if not m:
+                continue
+            name = m.group(1)
+            extra = (m.group(2) or "").split(",", 1)[0].strip()
+            if re.fullmatch(r"[A-Za-z0-9._-]+", extra):
+                name = extra
+            outputs.append(name)
         return outputs if outputs else ["DP-1"]
     except Exception:
         return ["DP-1"]
@@ -351,23 +466,11 @@ def apply_resolve_fix(output: str, logger: TaskLogger) -> bool:
         logger.error(f"Falha ao criar wrapper: {exc}")
         return False
 
-    # 2. .desktop
+    # 2. .desktop — uma entrada visível (ID fixado pelo dock) e a duplicata oculta
     try:
         DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
-        entry = DESKTOP_ENTRY_TEMPLATE.format(wrapper=WRAPPER_PATH)
-        if DESKTOP_FILE.exists():
-            existing = DESKTOP_FILE.read_text(encoding="utf-8")
-            if str(WRAPPER_PATH) in existing:
-                logger.warn(".desktop já aponta para o wrapper — pulando.")
-            else:
-                updated = re.sub(
-                    r"^Exec=.*$", f"Exec={WRAPPER_PATH} %u", existing, flags=re.MULTILINE
-                )
-                DESKTOP_FILE.write_text(updated, encoding="utf-8")
-                logger.info(".desktop atualizado para usar o wrapper")
-        else:
-            DESKTOP_FILE.write_text(entry, encoding="utf-8")
-            logger.info(f".desktop criado: {DESKTOP_FILE}")
+        _configure_resolve_desktop(DESKTOP_FILE, hide=False, logger=logger)
+        _configure_resolve_desktop(LEGACY_DESKTOP_FILE, hide=True, logger=logger)
 
         subprocess.run(
             ["update-desktop-database", str(DESKTOP_DIR)],
@@ -421,13 +524,34 @@ def apply_resolve_fix(output: str, logger: TaskLogger) -> bool:
 
 
 def revert_resolve_fix(logger: TaskLogger) -> bool:
-    """Remove wrapper (user removes niri rules manually)."""
+    """Remove o wrapper e as entradas .desktop criadas pelo fix."""
     try:
+        for path in (DESKTOP_FILE, LEGACY_DESKTOP_FILE):
+            if not path.exists():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError as exc:
+                logger.warn(f"Não foi possível ler {path}: {exc}")
+                continue
+            if not _desktop_entry_uses_wrapper(text):
+                logger.warn(
+                    f"{path} não aponta para o wrapper — mantendo (não foi criado pelo fix)."
+                )
+                continue
+            path.unlink()
+            logger.info(f".desktop removido: {path}")
+
         if WRAPPER_PATH.exists():
             WRAPPER_PATH.unlink()
             logger.info(f"Wrapper removido: {WRAPPER_PATH}")
         else:
             logger.warn("Wrapper não encontrado — nada a remover.")
+
+        subprocess.run(
+            ["update-desktop-database", str(DESKTOP_DIR)],
+            capture_output=True, check=False, timeout=10,
+        )
         logger.info("Remova manualmente os blocos 'match app-id=\"resolve\"' do config do niri.")
         return True
     except Exception as exc:

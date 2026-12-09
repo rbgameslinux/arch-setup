@@ -5,7 +5,7 @@ gráfica em **Python + GTK4 + Libadwaita (PyGObject)**. Tarefas privilegiadas
 usam **pkexec** (uma senha por lote); AUR, AppImages e fixes rodam na sessão do
 usuário, com **askpass gráfico** quando o sudo é necessário.
 
-**Versão atual:** `v2.0.0-rc4` (release candidate da migração GTK4).
+**Versão atual:** `v2.0.0-rc5` (release candidate da migração GTK4).
 
 ## Como usar
 

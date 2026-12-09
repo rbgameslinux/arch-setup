@@ -119,6 +119,18 @@ class FixesBackendTests(unittest.TestCase):
         ):
             self.assertEqual(fixes_mod.get_niri_outputs(), ["DP-1", "HDMI-A-1"])
 
+    def test_get_niri_outputs_uses_connector_on_new_format(self) -> None:
+        stdout = (
+            'Output "LG Electronics LG FULL HD 0x01010101" (HDMI-A-2)\n'
+            'Output "Samsung Electric Company Odyssey G5 HX5YA00577" (DP-1)\n'
+        )
+        with patch.object(
+            fixes_mod.subprocess,
+            "run",
+            return_value=SimpleNamespace(returncode=0, stdout=stdout),
+        ):
+            self.assertEqual(fixes_mod.get_niri_outputs(), ["HDMI-A-2", "DP-1"])
+
     def test_get_niri_outputs_fallback(self) -> None:
         with patch.object(fixes_mod.subprocess, "run", side_effect=OSError("no niri")):
             self.assertEqual(fixes_mod.get_niri_outputs(), ["DP-1"])
@@ -131,7 +143,8 @@ class FixesBackendTests(unittest.TestCase):
             resolve_bin.chmod(0o755)
             wrapper = root / ".local" / "bin" / "resolve"
             desktop_dir = root / ".local" / "share" / "applications"
-            desktop_file = desktop_dir / "com.blackmagicdesign.resolve.desktop"
+            desktop_file = desktop_dir / "DaVinciResolve.desktop"
+            legacy_desktop = desktop_dir / "com.blackmagicdesign.resolve.desktop"
             niri_conf = root / ".config" / "niri" / "config.kdl"
             niri_conf.parent.mkdir(parents=True)
             niri_conf.write_text("// config\n")
@@ -140,6 +153,7 @@ class FixesBackendTests(unittest.TestCase):
                 patch.object(fixes_mod, "WRAPPER_PATH", wrapper),
                 patch.object(fixes_mod, "DESKTOP_DIR", desktop_dir),
                 patch.object(fixes_mod, "DESKTOP_FILE", desktop_file),
+                patch.object(fixes_mod, "LEGACY_DESKTOP_FILE", legacy_desktop),
                 patch.object(fixes_mod, "NIRI_CONFIG", niri_conf),
                 patch.object(
                     fixes_mod.subprocess,
@@ -152,12 +166,23 @@ class FixesBackendTests(unittest.TestCase):
                 self.assertTrue(wrapper.is_file())
                 self.assertIn("QT_QPA_PLATFORM=xcb", wrapper.read_text())
                 self.assertTrue(wrapper.stat().st_mode & 0o111)
-                self.assertIn(str(wrapper), desktop_file.read_text())
+
+                canonical = desktop_file.read_text()
+                self.assertIn(str(wrapper), canonical)
+                self.assertIn("StartupWMClass=resolve", canonical)
+                self.assertNotIn("NoDisplay=true", canonical)
+
+                legacy = legacy_desktop.read_text()
+                self.assertIn(str(wrapper), legacy)
+                self.assertIn("NoDisplay=true", legacy)
+
                 self.assertIn('open-on-output "DP-2"', niri_conf.read_text())
                 self.assertTrue(fixes_mod.resolve_fix_is_applied())
 
                 self.assertTrue(fixes_mod.revert_resolve_fix(FakeLogger()))
                 self.assertFalse(wrapper.exists())
+                self.assertFalse(desktop_file.exists())
+                self.assertFalse(legacy_desktop.exists())
 
     def test_resolve_apply_updates_selected_output(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -166,7 +191,8 @@ class FixesBackendTests(unittest.TestCase):
             resolve_bin.write_text("")
             resolve_bin.chmod(0o755)
             wrapper = root / "resolve"
-            desktop = root / "resolve.desktop"
+            desktop = root / "DaVinciResolve.desktop"
+            legacy_desktop = root / "com.blackmagicdesign.resolve.desktop"
             niri_conf = root / "config.kdl"
             niri_conf.write_text(
                 'window-rule {\n    match app-id="resolve"\n'
@@ -177,6 +203,7 @@ class FixesBackendTests(unittest.TestCase):
                 patch.object(fixes_mod, "WRAPPER_PATH", wrapper),
                 patch.object(fixes_mod, "DESKTOP_DIR", desktop.parent),
                 patch.object(fixes_mod, "DESKTOP_FILE", desktop),
+                patch.object(fixes_mod, "LEGACY_DESKTOP_FILE", legacy_desktop),
                 patch.object(fixes_mod, "NIRI_CONFIG", niri_conf),
                 patch.object(
                     fixes_mod.subprocess,
@@ -196,6 +223,85 @@ class FixesBackendTests(unittest.TestCase):
                 logger = FakeLogger()
                 self.assertFalse(fixes_mod.apply_resolve_fix("DP-1", logger))
                 self.assertTrue(any("não encontrado" in line for line in logger.lines))
+
+    def test_resolve_apply_migrates_legacy_entry_and_is_idempotent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            resolve_bin = root / "resolve-bin"
+            resolve_bin.write_text("")
+            resolve_bin.chmod(0o755)
+            wrapper = root / "resolve"
+            desktop_dir = root / "applications"
+            desktop_dir.mkdir()
+            desktop = desktop_dir / "DaVinciResolve.desktop"
+            legacy_desktop = desktop_dir / "com.blackmagicdesign.resolve.desktop"
+            legacy_desktop.write_text(
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=DaVinci Resolve\n"
+                f"Exec={wrapper} %u\n"
+                "StartupNotify=true\n"
+            )
+            niri_conf = root / "config.kdl"
+            niri_conf.write_text("// config\n")
+            with (
+                patch.object(fixes_mod, "RESOLVE_BIN", resolve_bin),
+                patch.object(fixes_mod, "WRAPPER_PATH", wrapper),
+                patch.object(fixes_mod, "DESKTOP_DIR", desktop_dir),
+                patch.object(fixes_mod, "DESKTOP_FILE", desktop),
+                patch.object(fixes_mod, "LEGACY_DESKTOP_FILE", legacy_desktop),
+                patch.object(fixes_mod, "NIRI_CONFIG", niri_conf),
+                patch.object(
+                    fixes_mod.subprocess,
+                    "run",
+                    return_value=SimpleNamespace(returncode=0),
+                ),
+            ):
+                self.assertTrue(fixes_mod.apply_resolve_fix("DP-1", FakeLogger()))
+
+                legacy = legacy_desktop.read_text()
+                self.assertIn(str(wrapper), legacy)
+                self.assertIn("NoDisplay=true", legacy)
+                self.assertEqual(legacy.count("Exec="), 1)
+
+                canonical = desktop.read_text()
+                self.assertIn(str(wrapper), canonical)
+                self.assertIn("StartupWMClass=resolve", canonical)
+
+                self.assertTrue(fixes_mod.apply_resolve_fix("DP-1", FakeLogger()))
+                self.assertEqual(legacy_desktop.read_text(), legacy)
+                self.assertEqual(desktop.read_text(), canonical)
+
+    def test_resolve_revert_keeps_unrelated_desktop_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper = root / "resolve"
+            desktop_dir = root / "applications"
+            desktop_dir.mkdir()
+            desktop = desktop_dir / "DaVinciResolve.desktop"
+            legacy_desktop = desktop_dir / "com.blackmagicdesign.resolve.desktop"
+            custom = (
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=Outro app\n"
+                "Exec=/usr/bin/outro %u\n"
+            )
+            desktop.write_text(custom)
+            legacy_desktop.write_text(custom)
+            with (
+                patch.object(fixes_mod, "WRAPPER_PATH", wrapper),
+                patch.object(fixes_mod, "DESKTOP_DIR", desktop_dir),
+                patch.object(fixes_mod, "DESKTOP_FILE", desktop),
+                patch.object(fixes_mod, "LEGACY_DESKTOP_FILE", legacy_desktop),
+                patch.object(
+                    fixes_mod.subprocess,
+                    "run",
+                    return_value=SimpleNamespace(returncode=0),
+                ),
+            ):
+                self.assertTrue(fixes_mod.revert_resolve_fix(FakeLogger()))
+                self.assertEqual(desktop.read_text(), custom)
+                self.assertEqual(legacy_desktop.read_text(), custom)
 
 
 class WallpapersBackendTests(unittest.TestCase):

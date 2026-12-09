@@ -66,7 +66,9 @@ class FixesPage(Adw.PreferencesPage):
             title="DaVinci Resolve (Wayland/niri)",
             description=(
                 "Cria o wrapper ~/.local/bin/resolve com QT_QPA_PLATFORM=xcb, "
-                "atualiza o .desktop e adiciona as regras de janela no niri."
+                "deixa uma única entrada 'DaVinci Resolve' apontando para ele "
+                "(a duplicata do pacote fica oculta) e adiciona as regras de "
+                "janela no niri."
             ),
         )
 
