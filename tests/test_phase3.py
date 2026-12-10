@@ -1,4 +1,4 @@
-"""Tests for Fase 3 — system tweaks and service blocks."""
+"""Tests for service blocks."""
 
 from __future__ import annotations
 
@@ -6,15 +6,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arch_setup.backend.privileged import (
-    AUDIO_LIMITS_CONTENT,
-    DEFAULT_ENV_VARS,
-    SYSCTL_CONTENT,
-)
 from arch_setup.backend.runner import PrivilegedBatch, UserStep
-from arch_setup.models.catalog import SERVICE_BLOCKS, SYSTEM_TWEAKS
+from arch_setup.models.catalog import SERVICE_BLOCKS
 from arch_setup.ui.pages import services as services_mod
-from arch_setup.ui.pages import system as system_mod
 
 
 class FakeRow:
@@ -52,82 +46,6 @@ class FakeLogger:
 
     def run_command(self, cmd: list[str], **_: object) -> int:
         return 0
-
-
-class SystemDetectionTests(unittest.TestCase):
-    def test_every_tweak_has_a_privileged_action(self) -> None:
-        self.assertEqual(
-            set(system_mod.TWEAK_ACTIONS), {tweak.key for tweak in SYSTEM_TWEAKS}
-        )
-
-    def test_env_detection_requires_all_variables(self) -> None:
-        full = "\n".join(f"{k}={v}" for k, v in DEFAULT_ENV_VARS.items()) + "\n"
-        with patch.object(system_mod, "_read_text", return_value=full):
-            self.assertTrue(system_mod.detect_tweak_state("env_vars"))
-        with patch.object(system_mod, "_read_text", return_value="MANGOHUD=1\n"):
-            self.assertFalse(system_mod.detect_tweak_state("env_vars"))
-
-    def test_sysctl_detection_checks_content(self) -> None:
-        with (
-            patch.object(system_mod, "Path") as mock_path,
-            patch.object(system_mod, "_read_text", return_value=SYSCTL_CONTENT),
-        ):
-            mock_path.return_value.is_file.return_value = True
-            self.assertTrue(system_mod.detect_tweak_state("sysctl"))
-        with (
-            patch.object(system_mod, "Path") as mock_path,
-            patch.object(system_mod, "_read_text", return_value="vm.swappiness=10\n"),
-        ):
-            mock_path.return_value.is_file.return_value = True
-            self.assertFalse(system_mod.detect_tweak_state("sysctl"))
-
-    def test_audio_detection_checks_content_and_group(self) -> None:
-        with (
-            patch.object(system_mod, "Path") as mock_path,
-            patch.object(system_mod, "_read_text", return_value=AUDIO_LIMITS_CONTENT),
-            patch.object(system_mod, "user_in_group", return_value=True),
-        ):
-            mock_path.return_value.is_file.return_value = True
-            self.assertTrue(system_mod.detect_tweak_state("audio_limits"))
-        with (
-            patch.object(system_mod, "Path") as mock_path,
-            patch.object(system_mod, "_read_text", return_value=AUDIO_LIMITS_CONTENT),
-            patch.object(system_mod, "user_in_group", return_value=False),
-        ):
-            mock_path.return_value.is_file.return_value = True
-            self.assertFalse(system_mod.detect_tweak_state("audio_limits"))
-
-    def test_fstrim_detection_requires_enabled_and_active(self) -> None:
-        with (
-            patch.object(system_mod, "_systemctl_is_enabled", return_value=True),
-            patch.object(system_mod, "_systemctl_is_active", return_value=True),
-        ):
-            self.assertTrue(system_mod.detect_tweak_state("fstrim"))
-        with (
-            patch.object(system_mod, "_systemctl_is_enabled", return_value=True),
-            patch.object(system_mod, "_systemctl_is_active", return_value=False),
-        ):
-            self.assertFalse(system_mod.detect_tweak_state("fstrim"))
-
-    def test_systemd_timeout_ignores_commented_line(self) -> None:
-        with patch.object(system_mod, "_read_text", return_value="DefaultTimeoutStopSec=10s\n"):
-            self.assertTrue(system_mod.detect_tweak_state("systemd_timeout"))
-        with patch.object(system_mod, "_read_text", return_value="#DefaultTimeoutStopSec=10s\n"):
-            self.assertFalse(system_mod.detect_tweak_state("systemd_timeout"))
-
-    def test_unknown_tweak_is_not_applied(self) -> None:
-        self.assertFalse(system_mod.detect_tweak_state("unknown"))
-
-    def test_build_tasks_only_for_enabled_tweaks(self) -> None:
-        fake = SimpleNamespace(
-            _switch_rows={
-                tweak.key: FakeRow(tweak.key == "env_vars") for tweak in SYSTEM_TWEAKS
-            },
-            _tweaks={t.key: t for t in SYSTEM_TWEAKS},
-        )
-        tasks = system_mod.SystemPage.build_tasks(fake)
-        self.assertEqual([task.action for task in tasks], ["configure_env"])
-        self.assertEqual(tasks[0].label, "Variáveis de ambiente AMD/Mesa")
 
 
 class ServicesTests(unittest.TestCase):

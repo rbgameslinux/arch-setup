@@ -2,5 +2,7 @@
 /tmp/pos-formatacao-*.log
 /conversa.log
 /AGENTS.md
+/dist/
+packaging/*.pkg.tar.*
 __pycache__/
 *.py[cod]

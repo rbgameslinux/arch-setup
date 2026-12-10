@@ -20,6 +20,7 @@ class ExecutionDialog(Adw.Dialog):
         self._runner = CommandRunner()
         self._on_complete: Callable[[bool], None] | None = None
         self._finished = False
+        self.log_path: Path | None = None
 
         self.set_title(escape_label(plan.title))
         self.set_content_width(760)
@@ -114,6 +115,7 @@ class ExecutionDialog(Adw.Dialog):
             on_finished=self._handle_finished,
         )
         log_path = self._runner.start(self._plan, callbacks)
+        self.log_path = log_path
         self._log_label.set_text(f"Log: {log_path}")
 
     def _append_log(self, line: str, level: str) -> bool:

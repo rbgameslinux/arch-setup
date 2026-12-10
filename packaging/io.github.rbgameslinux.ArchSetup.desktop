@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Arch Setup
+GenericName=Configuração pós-formatação do Arch Linux
+Comment=Pacotes, serviços, correções, EAC-V2 e wallpapers em uma interface GTK4
+Exec=arch-setup
+Icon=io.github.rbgameslinux.ArchSetup
+Terminal=false
+Categories=System;
+Keywords=arch;linux;setup;pacotes;servicos;correcoes;eac;wallpapers;
+StartupNotify=true
+StartupWMClass=io.github.rbgameslinux.ArchSetup

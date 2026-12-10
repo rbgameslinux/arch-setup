@@ -11,14 +11,11 @@ This page covers:
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, GLib, Gtk
 
-from arch_setup.backend import appimages as appimages_mod
 from arch_setup.backend import aur as aur_mod
 from arch_setup.backend import distro as distro_mod
-from arch_setup.backend import gearlever as gearlever_mod
 from arch_setup.backend import search as search_mod
 from arch_setup.backend.runner import (
     ExecutionPlan,
@@ -100,10 +97,6 @@ class PackagesPage(Adw.PreferencesPage):
         self._rendered_rows: list[_CheckRow] = []
         self._search_generation = 0
         self._searching = False
-        self._gearlever_detected: bool = gearlever_mod.is_available()
-        self._gearlever_user_changed = False
-        self._gearlever_updating = False
-        self._dropped_appimages: list[Path] = []
 
         self._build_ui()
         GLib.idle_add(self._refresh_state)
@@ -113,7 +106,6 @@ class PackagesPage(Adw.PreferencesPage):
     def _build_ui(self) -> None:
         self._build_aur_group()
         self._build_packages_group()
-        self._build_appimage_group()
         self._build_search_group()
         self._build_action_group()
 
@@ -159,6 +151,9 @@ class PackagesPage(Adw.PreferencesPage):
 
         categories: dict[str, list[PackageItem]] = {}
         for pkg in OPTIONAL_PACKAGES:
+            # AppImages agora vivem na página Adicionar/Remover.
+            if pkg.source == "appimage":
+                continue
             categories.setdefault(pkg.category, []).append(pkg)
 
         for cat_name, pkgs in categories.items():
@@ -167,85 +162,6 @@ class PackagesPage(Adw.PreferencesPage):
         self._build_icon_fonts_group()
         self._update_counts()
         self.add(self._packages_group)
-
-    def _build_appimage_group(self) -> None:
-        group = Adw.PreferencesGroup(
-            title="AppImages",
-            description=(
-                "Estrutura completa estilo Gear Lever, mesmo sem ele instalado: "
-                "pasta própria, ícone em .icons/ e .desktop com "
-                "DESKTOPINTEGRATION=1. Arraste um AppImage avulso para a linha "
-                "abaixo para instalá-lo com o mesmo padrão."
-            ),
-        )
-        self._gearlever_switch = Adw.SwitchRow(
-            title="Integrar no estilo Gear Lever",
-            subtitle="Preparando pasta...",
-        )
-        self._gearlever_switch.connect(
-            "notify::active", self._on_gearlever_toggled
-        )
-        group.add(self._gearlever_switch)
-
-        self._drop_row = Adw.ActionRow(
-            title="Instalar AppImage avulso",
-            subtitle="Arraste um .AppImage para cá ou escolha o arquivo",
-        )
-        drop_target = Gtk.DropTarget.new(Gio.File, Gdk.DragAction.COPY)
-        drop_target.connect("drop", self._on_appimage_drop)
-        self._drop_row.add_controller(drop_target)
-        choose_btn = Gtk.Button(label="Escolher arquivo")
-        choose_btn.connect("clicked", self._on_choose_appimage)
-        self._drop_row.add_suffix(choose_btn)
-        group.add(self._drop_row)
-        self.add(group)
-
-    def _on_gearlever_toggled(self, row: Adw.SwitchRow, *_: object) -> None:
-        if self._gearlever_updating:
-            return
-        self._gearlever_user_changed = True
-        if row.get_active():
-            row.set_subtitle(
-                f"Pasta deste usuário: {gearlever_mod.appimages_dir()} • "
-                "DESKTOPINTEGRATION=1"
-            )
-        else:
-            row.set_subtitle("Será usada a integração padrão (ícone + .desktop)")
-
-    def _on_appimage_drop(
-        self, _target: Gtk.DropTarget, gio_file: Gio.File, *_: object
-    ) -> None:
-        path = gio_file.get_path()
-        if path:
-            self._queue_appimage(Path(path))
-
-    def _on_choose_appimage(self, *_: object) -> None:
-        dialog = Gtk.FileDialog(title="Escolher AppImage")
-        file_filter = Gtk.FileFilter()
-        file_filter.add_pattern("*.AppImage")
-        file_filter.add_pattern("*.appimage")
-        dialog.set_default_filter(file_filter)
-        dialog.open(self.get_root(), None, self._on_appimage_chosen)
-
-    def _on_appimage_chosen(self, dialog: Gtk.FileDialog, result: object) -> None:
-        try:
-            gio_file = dialog.open_finish(result)
-        except Exception:
-            return
-        path = gio_file.get_path()
-        if path:
-            self._queue_appimage(Path(path))
-
-    def _queue_appimage(self, path: Path) -> None:
-        if path.suffix.lower() != ".appimage" or not path.is_file():
-            self._drop_row.set_subtitle("Arquivo inválido — escolha um .AppImage")
-            return
-        if path not in self._dropped_appimages:
-            self._dropped_appimages.append(path)
-        self._drop_row.set_subtitle(
-            f"{len(self._dropped_appimages)} AppImage(s) na fila — instalando..."
-        )
-        GLib.idle_add(lambda: self._on_install_clicked(None))
 
     def _add_category_expander(
         self, title: str, pkgs: list[PackageItem], *, is_icon_group: bool = False
@@ -515,28 +431,6 @@ class PackagesPage(Adw.PreferencesPage):
             self._helper_status_row.set_visible(False)
             self._helper_row.set_visible(self._aur_switch_row.get_active())
 
-        # A estrutura é aplicada por padrão mesmo sem o Gear Lever instalado;
-        # a presença do binário AUR só muda o texto informativo.
-        self._gearlever_detected = gearlever_mod.is_available()
-        if not self._gearlever_user_changed:
-            self._gearlever_updating = True
-            self._gearlever_switch.set_active(True)
-            self._gearlever_updating = False
-        if self._gearlever_switch.get_active():
-            self._gearlever_switch.set_subtitle(
-                f"Pasta deste usuário: {gearlever_mod.appimages_dir()} • "
-                "DESKTOPINTEGRATION=1"
-                + (
-                    " (Gear Lever AUR detectado)"
-                    if self._gearlever_detected
-                    else " (padrão; Gear Lever não instalado)"
-                )
-            )
-        else:
-            self._gearlever_switch.set_subtitle(
-                "Será usada a integração padrão (ícone + .desktop)"
-            )
-
         self._update_counts()
         self._update_custom_visibility()
         return GLib.SOURCE_REMOVE
@@ -587,10 +481,9 @@ class PackagesPage(Adw.PreferencesPage):
                 row._check.set_active(state)
 
     def _clear_selections(self) -> None:
-        """Desmarca tudo ao terminar a execução, inclusive buscas e avulsos."""
+        """Desmarca tudo ao terminar a execução, inclusive resultados de busca."""
         for row in (*self._rows, *self._icon_rows, *self._custom_rows.values()):
             row._check.set_active(False)
-        self._dropped_appimages.clear()
         self._update_counts()
         self._reorder_custom_rows()
 
@@ -623,7 +516,6 @@ class PackagesPage(Adw.PreferencesPage):
         # Collect selections
         repo_pkgs: list[str] = []
         aur_pkgs: list[str] = []
-        appimage_pkgs: list[str] = []
         icon_pkgs: list[str] = []
 
         for row in self._rows:
@@ -635,8 +527,6 @@ class PackagesPage(Adw.PreferencesPage):
                 repo_pkgs.extend(item.extra_packages)
             elif item.source == "aur":
                 aur_pkgs.append(item.name)
-            elif item.source == "appimage":
-                appimage_pkgs.append(item.name)
 
         for row in self._icon_rows:
             if row.is_checked:
@@ -664,16 +554,10 @@ class PackagesPage(Adw.PreferencesPage):
                 deduped_repo.append(p)
 
         # Nothing selected at all?
-        if (
-            not repo_pkgs
-            and not aur_pkgs
-            and not appimage_pkgs
-            and not icon_pkgs
-            and not self._dropped_appimages
-        ):
+        if not repo_pkgs and not aur_pkgs and not icon_pkgs:
             # Check if at least base packages differ from installed
             new_repo = [p for p in deduped_repo if p not in self._installed]
-            if not new_repo and not aur_pkgs and not appimage_pkgs:
+            if not new_repo and not aur_pkgs:
                 return None
 
         stages: list[object] = []
@@ -739,61 +623,6 @@ class PackagesPage(Adw.PreferencesPage):
                 UserStep(
                     title=f"AUR: electron29-bin + {len(aur_pkgs)} pacote(s)",
                     fn=_aur_stage,
-                )
-            )
-
-        # ── Stage 3 (optional): User — AppImages ──
-        if appimage_pkgs:
-            use_gearlever = self._gearlever_switch.get_active()
-
-            def _appimage_stage(logger: TaskLogger, _pkgs: list[str] = appimage_pkgs) -> None:
-                total = len(_pkgs)
-                for i, pkg_name in enumerate(_pkgs, 1):
-                    logger.set_progress((i - 1) / total, f"AppImage {i}/{total}: {pkg_name}")
-                    installer = appimages_mod.APPIMAGE_INSTALLERS.get(pkg_name)
-                    if installer:
-                        ok = installer(logger, use_gearlever=use_gearlever)
-                        if not ok:
-                            logger.warn(f"Falha ao instalar AppImage: {pkg_name}")
-                    else:
-                        logger.warn(f"Sem instalador para AppImage: {pkg_name}")
-
-            suffix = " (estilo Gear Lever)" if use_gearlever else ""
-            stages.append(
-                UserStep(
-                    title=f"AppImages ({', '.join(appimage_pkgs)}){suffix}",
-                    fn=_appimage_stage,
-                )
-            )
-
-        # ── Stage 3b (optional): User — AppImages arrastados pelo usuário ──
-        if self._dropped_appimages:
-            use_gearlever = self._gearlever_switch.get_active()
-            dropped = list(self._dropped_appimages)
-            self._dropped_appimages.clear()
-            GLib.idle_add(
-                lambda: self._drop_row.set_subtitle(
-                    "Arraste um .AppImage para cá ou escolha o arquivo"
-                )
-            )
-
-            def _dropped_stage(logger: TaskLogger) -> None:
-                total = len(dropped)
-                for i, source in enumerate(dropped, 1):
-                    logger.set_progress(
-                        (i - 1) / total, f"AppImage avulso {i}/{total}: {source.name}"
-                    )
-                    ok = appimages_mod.install_appimage_file(
-                        source, logger, use_gearlever=use_gearlever
-                    )
-                    if not ok:
-                        logger.warn(f"Falha ao instalar AppImage avulso: {source}")
-
-            suffix = " (estilo Gear Lever)" if use_gearlever else ""
-            stages.append(
-                UserStep(
-                    title=f"AppImages avulsos ({len(dropped)}){suffix}",
-                    fn=_dropped_stage,
                 )
             )
 

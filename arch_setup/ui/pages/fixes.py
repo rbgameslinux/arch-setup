@@ -135,7 +135,7 @@ class FixesPage(Adw.PreferencesPage):
         self._resolve_revert_btn.set_sensitive(resolve_done)
 
         outputs = fixes_mod.get_niri_outputs()
-        self._output_model.remove_all()
+        self._output_model.splice(0, self._output_model.get_n_items(), [])
         for output in outputs:
             self._output_model.append(output)
         # O seletor continua habilitado: trocar de monitor atualiza as regras.

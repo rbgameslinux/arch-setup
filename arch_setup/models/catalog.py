@@ -1,4 +1,4 @@
-"""Catalog of packages, system tweaks, services, and fixes."""
+"""Catalog of packages, services, and fixes."""
 
 from __future__ import annotations
 
@@ -22,16 +22,6 @@ class PackageItem:
     category: str = "Geral"
     extra_packages: tuple[str, ...] = ()
     appimage_bin: str | None = None
-
-
-@dataclass(frozen=True)
-class TweakItem:
-    """Represents a configurable system tweak."""
-
-    key: str
-    title: str
-    description: str
-    default_enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -71,12 +61,6 @@ NAV_SECTIONS: tuple[NavSection, ...] = (
         icon_name="system-software-install-symbolic",
     ),
     NavSection(
-        key="system",
-        title="Sistema",
-        subtitle="Env, sysctl, áudio e TRIM",
-        icon_name="preferences-system-symbolic",
-    ),
-    NavSection(
         key="services",
         title="Serviços",
         subtitle="Virt-Manager, Samba e CUPS",
@@ -89,10 +73,22 @@ NAV_SECTIONS: tuple[NavSection, ...] = (
         icon_name="applications-engineering-symbolic",
     ),
     NavSection(
+        key="eac",
+        title="EAC-V2 CachyOS",
+        subtitle="Easy Anti-Cheat Linux v2 (Secure Boot/TPM)",
+        icon_name="security-high-symbolic",
+    ),
+    NavSection(
         key="wallpapers",
         title="Wallpapers",
         subtitle="Coleção Rbgames (~1.2 GB)",
         icon_name="preferences-desktop-wallpaper-symbolic",
+    ),
+    NavSection(
+        key="store",
+        title="Adicionar/Remover",
+        subtitle="Loja de apps, pacotes e AppImages",
+        icon_name="view-app-grid-symbolic",
     ),
 )
 
@@ -235,35 +231,6 @@ ICON_FONT_PACKAGES: tuple[PackageItem, ...] = (
         "Fonte mono Nerd Fonts Symbols",
         "repo",
         "Aparência",
-    ),
-)
-
-
-SYSTEM_TWEAKS: tuple[TweakItem, ...] = (
-    TweakItem(
-        key="env_vars",
-        title="Variáveis de ambiente AMD/Mesa",
-        description="Define MANGOHUD=1, RADV_PERFTEST=aco,gpl e MESA_SHADER_CACHE_MAX_SIZE=10G em /etc/environment",
-    ),
-    TweakItem(
-        key="sysctl",
-        title="Ajustes de desempenho sysctl",
-        description="Configura swappiness=10, inotify (524288), buffers de rede e kernel.panic=10",
-    ),
-    TweakItem(
-        key="audio_limits",
-        title="Limites de áudio em tempo real",
-        description="Cria /etc/security/limits.d/99-audio.conf (rtprio 95, memlock unlimited) e adiciona usuário ao grupo audio",
-    ),
-    TweakItem(
-        key="fstrim",
-        title="TRIM automático para SSD",
-        description="Habilita e inicia fstrim.timer no systemd",
-    ),
-    TweakItem(
-        key="systemd_timeout",
-        title="Reduzir timeout ao desligar",
-        description="Define DefaultTimeoutStopSec=10s em /etc/systemd/system.conf",
     ),
 )
 

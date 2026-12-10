@@ -519,7 +519,7 @@ class GearLeverUIPlanTests(unittest.TestCase):
             gi.require_version("Adw", "1")
             from gi.repository import Adw, Gtk
 
-            from arch_setup.ui.pages.packages import PackagesPage
+            from arch_setup.ui.pages.store import AddRemovePage
         except Exception:
             self.skipTest("Sem display gráfico disponível neste ambiente")
             return
@@ -529,16 +529,8 @@ class GearLeverUIPlanTests(unittest.TestCase):
             return
 
         Adw.init()
-        page = PackagesPage()
-        row = next(r for r in page._rows if r.item.name == "nexus-launcher")
-        row._check.set_active(True)
+        page = AddRemovePage()
         page._gearlever_switch.set_active(True)
-
-        plan = page._build_plan()
-        self.assertIsNotNone(plan)
-        assert plan is not None
-        stage = plan.stages[-1]
-        self.assertIn("estilo Gear Lever", stage.title)
 
         installer = MagicMock(return_value=True)
         with (
@@ -547,6 +539,11 @@ class GearLeverUIPlanTests(unittest.TestCase):
             ),
             patch.object(gearlever_mod, "is_available", return_value=True),
         ):
+            plan = page._build_appimage_plan("nexus-launcher")
+            self.assertIsNotNone(plan)
+            assert plan is not None
+            stage = plan.stages[-1]
+            self.assertIn("estilo Gear Lever", stage.title)
             stage.fn(FakeLogger())
         installer.assert_called_once()
         self.assertTrue(installer.call_args.kwargs["use_gearlever"])

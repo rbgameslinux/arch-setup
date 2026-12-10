@@ -47,7 +47,7 @@ class ArchSetupApplication(Adw.Application):
             developer_name="rbgameslinux",
             website="https://github.com/rbgameslinux/arch-setup",
             comments="Interface gráfica GTK4/Libadwaita para pós-formatação e ajustes no Arch Linux.",
-            application_icon="system-software-install-symbolic",
+            application_icon=APP_ID,
         )
         dialog.present(self.get_active_window())
 

@@ -1,0 +1,46 @@
+# Maintainer: Rodrigo <rbgameslinux@users.noreply.github.com>
+
+pkgname=arch-setup
+pkgver=2.0.0rc6
+pkgrel=1
+pkgdesc='Interface gráfica GTK4/Libadwaita para pós-formatação e ajustes no Arch Linux'
+arch=('any')
+url='https://github.com/rbgameslinux/arch-setup'
+license=('GPL-3.0-or-later')
+depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'polkit')
+optdepends=(
+  'cachyos-settings: scripts eac-setup/eac-status da página EAC-V2 CachyOS'
+  'appstream: catálogo de aplicativos na página Adicionar/Remover'
+  'archlinux-appstream-data: metadados do catálogo AppStream'
+  'paru: instalação de pacotes AUR (alternativa: yay)'
+  'yay: instalação de pacotes AUR (alternativa: paru)'
+)
+source=()
+sha256sums=()
+
+check() {
+  cd "$startdir"
+  python3 -m unittest discover -s tests -q
+}
+
+package() {
+  local libdir="$pkgdir/usr/lib/$pkgname"
+
+  install -d "$libdir" \
+    "$pkgdir/usr/bin" \
+    "$pkgdir/usr/share/applications" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps" \
+    "$pkgdir/usr/share/licenses/$pkgname"
+
+  cp -a "$startdir/arch_setup" "$libdir/"
+  find "$libdir" -type d -name '__pycache__' -prune -exec rm -rf {} +
+  find "$libdir" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+
+  install -Dm755 "$startdir/arch-setup" "$pkgdir/usr/bin/arch-setup"
+  install -Dm644 "$startdir/io.github.rbgameslinux.ArchSetup.desktop" \
+    "$pkgdir/usr/share/applications/io.github.rbgameslinux.ArchSetup.desktop"
+  install -Dm644 "$startdir/io.github.rbgameslinux.ArchSetup.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.rbgameslinux.ArchSetup.svg"
+  install -Dm644 "$startdir/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

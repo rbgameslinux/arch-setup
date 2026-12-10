@@ -44,7 +44,8 @@ class Phase5Tests(unittest.TestCase):
             "sudo pacman -S --needed python python-gobject gtk4 libadwaita polkit",
             "## Como usar",
             "## O que ele faz",
-            "100 testes automatizados",
+            "testes automatizados",
+            "Adicionar/Remover",
             "GNU General Public License",
         ):
             self.assertIn(expected, readme)

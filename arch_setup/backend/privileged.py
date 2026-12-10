@@ -20,31 +20,6 @@ from typing import Any
 
 PKG_NAME_RE = re.compile(r"^[a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*$")
 
-SYSCTL_CONTENT = """# Reduz uso de swap (prioriza RAM)
-vm.swappiness=10
-
-# Aumenta limite de arquivos monitorados (inotify)
-fs.inotify.max_user_watches=524288
-
-# Melhora performance de rede
-net.core.rmem_max=134217728
-net.core.wmem_max=134217728
-
-# Kernel panic reboot
-kernel.panic=10
-"""
-
-AUDIO_LIMITS_CONTENT = """# Limites para áudio em tempo real (PipeWire/JACK)
-@audio - rtprio 95
-@audio - memlock unlimited
-"""
-
-DEFAULT_ENV_VARS: dict[str, str] = {
-    "MANGOHUD": "1",
-    "RADV_PERFTEST": "aco,gpl",
-    "MESA_SHADER_CACHE_MAX_SIZE": "10G",
-}
-
 DEFAULT_SMB_CONF = """[global]
   workgroup = WORKGROUP
   server string = Samba Server
@@ -194,6 +169,12 @@ def handle_pacman_install(params: dict[str, Any], *, dry_run: bool, **_: Any) ->
     run_cmd(["pacman", "-S", "--needed", "--noconfirm", *packages], dry_run=dry_run)
 
 
+def handle_pacman_remove(params: dict[str, Any], *, dry_run: bool, **_: Any) -> None:
+    packages = validate_packages(params.get("packages"))
+    log_info(f"Removendo {len(packages)} pacote(s) via pacman: {' '.join(packages)}")
+    run_cmd(["pacman", "-Rns", "--noconfirm", *packages], dry_run=dry_run)
+
+
 def handle_configure_makepkg_jobs(
     params: dict[str, Any], *, dry_run: bool, **_: Any
 ) -> None:
@@ -233,92 +214,94 @@ def handle_configure_makepkg_jobs(
     log_info(f"MAKEFLAGS definido para -j{cores}.")
 
 
-def handle_configure_env(_params: dict[str, Any], *, dry_run: bool, **_: Any) -> None:
-    env_file = Path("/etc/environment")
-    bak_file = Path("/etc/environment.bak")
-    log_info("Configurando /etc/environment...")
-    if dry_run:
-        log_info("[dry-run] Garantiria variáveis AMD/Mesa em /etc/environment")
+def _is_cachyos() -> bool:
+    try:
+        text = Path("/etc/os-release").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return False
+    values: dict[str, str] = {}
+    for line in text.splitlines():
+        if "=" not in line or line.lstrip().startswith("#"):
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip().strip("\"'")
+    ids = [values.get("ID", ""), *values.get("ID_LIKE", "").split()]
+    return any(item.casefold() == "cachyos" for item in ids)
+
+
+def _is_steam_deck() -> bool:
+    try:
+        name = (
+            Path("/sys/devices/virtual/dmi/id/product_name")
+            .read_text(encoding="utf-8")
+            .strip()
+            .casefold()
+        )
+    except (OSError, UnicodeError):
+        return False
+    return name in {"jupiter", "galileo"} or "steam deck" in name
+
+
+def _require_eac_supported(command: str) -> None:
+    if not _is_cachyos():
+        raise PrivilegedError("O Easy Anti-Cheat v2 só é suportado no CachyOS.")
+    if _is_steam_deck():
+        raise PrivilegedError("O Steam Deck não é suportado pelo Easy Anti-Cheat v2.")
+    if shutil.which(command) is None:
+        raise PrivilegedError(
+            f"{command} não encontrado. Instale/atualize o pacote cachyos-settings."
+        )
+
+
+EAC_BOOT_MANAGERS = {"limine", "refind", "grub", "systemd-boot"}
+
+
+def handle_eac_setup(params: dict[str, Any], *, dry_run: bool, **_: Any) -> None:
+    _require_eac_supported("eac-setup")
+    # O eac-setup detecta o gerenciador pelo rótulo do efibootmgr; o
+    # systemd-boot aparece como "Linux Boot Manager" e seria confundido com
+    # GRUB. A página identifica pelo caminho do .efi e passa o valor correto.
+    manager = str(params.get("boot_manager") or "")
+    if manager in EAC_BOOT_MANAGERS:
+        log_info(
+            f"Executando eac-setup -y (boot manager: {manager}, sem confirmações)..."
+        )
+        run_cmd(
+            ["env", f"EAC_BOOT_MANAGER={manager}", "eac-setup", "-y"],
+            dry_run=dry_run,
+        )
         return
-
-    if env_file.exists() and not bak_file.exists():
-        shutil.copy2(env_file, bak_file)
-        log_info(f"Backup criado: {bak_file}")
-
-    existing = env_file.read_text(encoding="utf-8") if env_file.exists() else ""
-    lines = existing.splitlines()
-    added: list[str] = []
-    for key, value in DEFAULT_ENV_VARS.items():
-        if any(line.startswith(f"{key}=") for line in lines):
-            log_warn(f"{key} já definido em /etc/environment")
-        else:
-            lines.append(f"{key}={value}")
-            added.append(key)
-            log_info(f"{key}={value} adicionado ao /etc/environment")
-
-    if added or not env_file.exists():
-        content = "\n".join(lines) + ("\n" if lines else "")
-        env_file.write_text(content, encoding="utf-8")
+    log_info("Executando eac-setup -y (detecção automática, sem confirmações)...")
+    run_cmd(["eac-setup", "-y"], dry_run=dry_run)
 
 
-def handle_configure_sysctl(_params: dict[str, Any], *, dry_run: bool, **_: Any) -> None:
-    sysctl_file = Path("/etc/sysctl.d/99-performance.conf")
-    log_info(f"Aplicando sysctl tweaks em {sysctl_file}...")
+def handle_eac_boot(_params: dict[str, Any], *, dry_run: bool, **_: Any) -> None:
+    _require_eac_supported("eac-setup")
+    log_info("Reiniciando no modo EAC...")
+    run_cmd(["eac-setup", "boot"], dry_run=dry_run)
+
+
+EAC_STATUS_OK = "[EAC-STATUS] APROVADO"
+EAC_STATUS_FAIL = "[EAC-STATUS] REPROVADO"
+
+
+def handle_eac_status(_params: dict[str, Any], *, dry_run: bool, **_: Any) -> None:
+    _require_eac_supported("eac-status")
+    log_info("Executando eac-status...")
+    code = run_cmd(["eac-status"], dry_run=dry_run, check=False)
     if dry_run:
-        log_info(f"[dry-run] Escreveria {sysctl_file} e executaria sysctl --load")
         return
-
-    sysctl_file.parent.mkdir(parents=True, exist_ok=True)
-    sysctl_file.write_text(SYSCTL_CONTENT, encoding="utf-8")
-    run_cmd(["sysctl", f"--load={sysctl_file}"], dry_run=dry_run, stream=False)
-    log_info(f"Sysctl tweaks aplicados em {sysctl_file}")
-
-
-def handle_configure_audio_limits(
-    _params: dict[str, Any], *, target_user: str | None, dry_run: bool, **_: Any
-) -> None:
-    limits_file = Path("/etc/security/limits.d/99-audio.conf")
-    log_info("Configurando limites de áudio em tempo real...")
-    if not dry_run:
-        limits_file.parent.mkdir(parents=True, exist_ok=True)
-        limits_file.write_text(AUDIO_LIMITS_CONTENT, encoding="utf-8")
+    if code == 0:
+        log_info(EAC_STATUS_OK)
     else:
-        log_info(f"[dry-run] Escreveria {limits_file}")
-
-    if target_user:
-        ensure_user_in_group(target_user, "audio", dry_run=dry_run)
+        log_warn(f"{EAC_STATUS_FAIL} (código {code})")
 
 
-def handle_enable_fstrim(_params: dict[str, Any], *, dry_run: bool, **_: Any) -> None:
-    log_info("Habilitando TRIM automático para SSD (fstrim.timer)...")
-    run_cmd(["systemctl", "enable", "fstrim.timer"], dry_run=dry_run, stream=False)
-    run_cmd(["systemctl", "start", "fstrim.timer"], dry_run=dry_run, stream=False)
-    log_info("fstrim.timer habilitado e iniciado")
-
-
-def handle_configure_systemd_timeout(
+def handle_reboot_firmware(
     _params: dict[str, Any], *, dry_run: bool, **_: Any
 ) -> None:
-    conf = Path("/etc/systemd/system.conf")
-    log_info("Configurando DefaultTimeoutStopSec=10s em /etc/systemd/system.conf...")
-    if dry_run:
-        log_info("[dry-run] Atualizaria DefaultTimeoutStopSec=10s")
-        return
-    if not conf.exists():
-        log_warn(f"{conf} não encontrado; pulando")
-        return
-    text = conf.read_text(encoding="utf-8")
-    new_text, count = re.subn(
-        r"^#?DefaultTimeoutStopSec=.*$",
-        "DefaultTimeoutStopSec=10s",
-        text,
-        flags=re.MULTILINE,
-    )
-    if count == 0:
-        log_warn("Linha DefaultTimeoutStopSec não encontrada em system.conf")
-    else:
-        conf.write_text(new_text, encoding="utf-8")
-        log_info("DefaultTimeoutStopSec=10s aplicado")
+    log_info("Reiniciando no firmware (UEFI)...")
+    run_cmd(["systemctl", "reboot", "--firmware-setup"], dry_run=dry_run, stream=False)
 
 
 def handle_setup_virt_manager(
@@ -457,12 +440,12 @@ def handle_noop_check(params: dict[str, Any], *, dry_run: bool, **_: Any) -> Non
 
 TASK_HANDLERS = {
     "pacman_install": handle_pacman_install,
+    "pacman_remove": handle_pacman_remove,
     "configure_makepkg_jobs": handle_configure_makepkg_jobs,
-    "configure_env": handle_configure_env,
-    "configure_sysctl": handle_configure_sysctl,
-    "configure_audio_limits": handle_configure_audio_limits,
-    "enable_fstrim": handle_enable_fstrim,
-    "configure_systemd_timeout": handle_configure_systemd_timeout,
+    "eac_setup": handle_eac_setup,
+    "eac_boot": handle_eac_boot,
+    "eac_status": handle_eac_status,
+    "reboot_firmware": handle_reboot_firmware,
     "setup_virt_manager": handle_setup_virt_manager,
     "setup_samba": handle_setup_samba,
     "setup_cups": handle_setup_cups,

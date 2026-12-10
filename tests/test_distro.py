@@ -1,23 +1,12 @@
-"""Tests for distro detection and CachyOS-specific tweak hiding."""
+"""Tests for distro detection."""
 
 from __future__ import annotations
 
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 
 from arch_setup.backend import distro
-from arch_setup.models.catalog import SYSTEM_TWEAKS
-from arch_setup.ui.pages import system as system_mod
-
-
-class FakeRow:
-    def __init__(self, active: bool = False) -> None:
-        self._active = active
-
-    def get_active(self) -> bool:
-        return self._active
 
 
 CACHYOS_RELEASE = """\
@@ -85,37 +74,6 @@ class OsReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             missing = Path(directory) / "os-release-inexistente"
             self.assertFalse(distro.is_cachyos(missing))
-
-
-class TweakHidingTests(unittest.TestCase):
-    def test_arch_keeps_all_tweaks(self) -> None:
-        hidden = system_mod.hidden_tweak_keys(cachyos=False)
-        self.assertEqual(hidden, set())
-        self.assertEqual(system_mod.visible_tweaks(hidden), tuple(SYSTEM_TWEAKS))
-
-    def test_cachyos_hides_preconfigured_tweaks(self) -> None:
-        hidden = system_mod.hidden_tweak_keys(cachyos=True)
-        self.assertEqual(hidden, set(system_mod.CACHYOS_PRECONFIGURED_TWEAKS))
-        visible = system_mod.visible_tweaks(hidden)
-        self.assertEqual([tweak.key for tweak in visible], ["env_vars"])
-
-    def test_hidden_tweaks_exist_and_include_audio_limits(self) -> None:
-        keys = {tweak.key for tweak in SYSTEM_TWEAKS}
-        hidden = set(system_mod.CACHYOS_PRECONFIGURED_TWEAKS)
-        self.assertTrue(hidden <= keys)
-        self.assertIn("audio_limits", hidden)
-        self.assertNotIn("env_vars", hidden)
-
-    def test_build_tasks_ignores_hidden_tweaks(self) -> None:
-        visible = system_mod.visible_tweaks(
-            system_mod.hidden_tweak_keys(cachyos=True)
-        )
-        fake = SimpleNamespace(
-            _switch_rows={tweak.key: FakeRow(True) for tweak in visible},
-            _tweaks={tweak.key: tweak for tweak in SYSTEM_TWEAKS},
-        )
-        tasks = system_mod.SystemPage.build_tasks(fake)
-        self.assertEqual([task.action for task in tasks], ["configure_env"])
 
 
 if __name__ == "__main__":

@@ -5,11 +5,13 @@ from __future__ import annotations
 from gi.repository import Adw, Gio, Gtk
 
 from arch_setup import APP_NAME
+from arch_setup.backend import eac as eac_mod
 from arch_setup.models.catalog import NAV_SECTIONS, NavSection, detect_environment_summary
+from arch_setup.ui.pages.eac import EacPage
 from arch_setup.ui.pages.fixes import FixesPage
 from arch_setup.ui.pages.packages import PackagesPage
 from arch_setup.ui.pages.services import ServicesPage
-from arch_setup.ui.pages.system import SystemPage
+from arch_setup.ui.pages.store import AddRemovePage
 from arch_setup.ui.pages.wallpapers import WallpapersPage
 
 
@@ -49,8 +51,17 @@ class ArchSetupWindow(Adw.ApplicationWindow):
         self.set_content(self._split_view)
 
         first_row = self._sidebar_list.get_row_at_index(0)
-        if first_row is not None:
-            self._sidebar_list.select_row(first_row)
+        target_row = first_row
+        # Se o app reiniciou no firmware e ficou uma etapa pendente, abre
+        # direto na página EAC e deixa o aviso de retomada visível.
+        if eac_mod.read_resume() is not None:
+            for index in range(len(NAV_SECTIONS)):
+                row = self._sidebar_list.get_row_at_index(index)
+                if getattr(row, "section_key", "") == "eac":
+                    target_row = row
+                    break
+        if target_row is not None:
+            self._sidebar_list.select_row(target_row)
 
     def _build_sidebar(self) -> Adw.NavigationPage:
         toolbar = Adw.ToolbarView()
@@ -125,12 +136,13 @@ class ArchSetupWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._build_overview_page(), "overview")
 
         # ── Páginas funcionais ──
-        self._pages: dict[str, Adw.PreferencesPage] = {
+        self._pages: dict[str, Gtk.Widget] = {
             "packages": PackagesPage(),
-            "system": SystemPage(),
             "services": ServicesPage(),
             "fixes": FixesPage(),
+            "eac": EacPage(),
             "wallpapers": WallpapersPage(),
+            "store": AddRemovePage(),
         }
         for key, page in self._pages.items():
             self._stack.add_named(page, key)

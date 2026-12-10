@@ -334,6 +334,167 @@ def _update_desktop_db() -> None:
         pass
 
 
+@dataclass(frozen=True)
+class InstalledAppImage:
+    """AppImage já integrado ao menu do usuário."""
+
+    name: str
+    path: Path
+    desktop: Path
+    icon: str = ""
+
+
+def _appimage_path_from_value(value: str) -> Path | None:
+    """Extrai o caminho de um AppImage de uma linha Exec/TryExec."""
+    if not value:
+        return None
+    try:
+        tokens = shlex.split(value)
+    except ValueError:
+        return None
+    for token in tokens:
+        if token.lower().endswith((".appimage", ".appimage%")):
+            cleaned = token.replace("%u", "").replace("%U", "").replace("%f", "")
+            cleaned = cleaned.replace("%F", "").strip()
+            if not cleaned:
+                continue
+            path = Path(cleaned).expanduser()
+            if path.is_absolute():
+                return path
+    return None
+
+
+def _desktop_appimage_path(desktop: Path) -> Path | None:
+    fields = _parse_desktop_entry(desktop)
+    path = _appimage_path_from_value(fields.get("TryExec", ""))
+    if path is None:
+        path = _appimage_path_from_value(fields.get("Exec", ""))
+    return path
+
+
+def list_installed_appimages() -> list[InstalledAppImage]:
+    """Lista AppImages integrados, sem duplicar o mesmo arquivo."""
+    seen: set[str] = set()
+    result: list[InstalledAppImage] = []
+    if not APP_DIR.is_dir():
+        return result
+    for desktop in sorted(APP_DIR.glob("*.desktop")):
+        path = _desktop_appimage_path(desktop)
+        if path is None:
+            continue
+        try:
+            key = str(path.resolve())
+        except OSError:
+            key = str(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        fields = _parse_desktop_entry(desktop)
+        name = fields.get("Name", "").strip() or path.stem
+        icon = fields.get("Icon", "").strip()
+        result.append(
+            InstalledAppImage(
+                name=name,
+                path=path,
+                desktop=desktop,
+                icon=icon,
+            )
+        )
+    result.sort(key=lambda entry: entry.name.casefold())
+    return result
+
+
+def _desktop_files_for_appimage(path: Path) -> list[Path]:
+    try:
+        wanted = path.resolve()
+    except OSError:
+        wanted = path
+    matches: list[Path] = []
+    if not APP_DIR.is_dir():
+        return matches
+    for desktop in APP_DIR.glob("*.desktop"):
+        candidate = _desktop_appimage_path(desktop)
+        if candidate is None:
+            continue
+        try:
+            candidate_resolved = candidate.resolve()
+        except OSError:
+            candidate_resolved = candidate
+        if candidate_resolved == wanted:
+            matches.append(desktop)
+    return matches
+
+
+def _is_safe_to_delete(path: Path) -> bool:
+    """Só apaga arquivos dentro da pasta do usuário (nunca em /opt, /usr...)."""
+    try:
+        resolved = path.resolve()
+    except OSError:
+        return False
+    try:
+        resolved.relative_to(Path.home().resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _remove_icon_files(icon: str) -> None:
+    if not icon:
+        return
+    icon_path = Path(icon)
+    candidates: list[Path] = []
+    if icon_path.is_absolute():
+        candidates.append(icon_path)
+    else:
+        candidates.extend(gearlever_mod.icons_dir().glob(f"{icon}.*"))
+        for folder in ICONS_DIR.glob("*/*"):
+            if folder.is_dir():
+                candidates.extend(folder.glob(f"{icon}.*"))
+    removed = False
+    for candidate in candidates:
+        if candidate.is_file() and _is_safe_to_delete(candidate):
+            try:
+                candidate.unlink()
+                removed = True
+            except OSError:
+                pass
+    if removed:
+        _refresh_icon_cache()
+
+
+def remove_appimage(entry: InstalledAppImage, logger: TaskLogger) -> bool:
+    """Remove o AppImage, seus .desktop duplicados e os ícones locais."""
+    desktop_files = _desktop_files_for_appimage(entry.path)
+    if entry.desktop not in desktop_files:
+        desktop_files.append(entry.desktop)
+    removed_desktop = False
+    for desktop in desktop_files:
+        try:
+            desktop.unlink(missing_ok=True)
+            removed_desktop = True
+        except OSError as exc:
+            logger.warn(f"Falha ao remover {desktop}: {exc}")
+
+    if _is_safe_to_delete(entry.path):
+        try:
+            entry.path.unlink(missing_ok=True)
+            logger.info(f"AppImage removido: {entry.path}")
+        except OSError as exc:
+            logger.warn(f"Falha ao remover {entry.path}: {exc}")
+            return False
+    else:
+        logger.warn(
+            f"O arquivo {entry.path} está fora da pasta do usuário; "
+            "somente a integração do menu foi removida."
+        )
+
+    _remove_icon_files(entry.icon)
+    gearlever_mod.forget_installed(entry.path)
+    _update_desktop_db()
+    return removed_desktop or not entry.path.exists()
+
+
+
 def _write_desktop(
     app_id: str,
     name: str,
