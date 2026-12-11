@@ -6,15 +6,15 @@ import shutil
 
 from gi.repository import Adw, GLib, Gtk
 
-from arch_setup.backend import fixes as fixes_mod
-from arch_setup.backend.runner import (
+from distrotune.backend import fixes as fixes_mod
+from distrotune.backend.runner import (
     ExecutionPlan,
     PrivilegedBatch,
     PrivilegedTask,
     TaskLogger,
     UserStep,
 )
-from arch_setup.ui.execution_dialog import ExecutionDialog
+from distrotune.ui.execution_dialog import ExecutionDialog
 
 
 class FixesPage(Adw.PreferencesPage):

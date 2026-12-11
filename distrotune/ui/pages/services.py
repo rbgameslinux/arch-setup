@@ -9,22 +9,22 @@ from pathlib import Path
 
 from gi.repository import Adw, GLib, Gtk
 
-from arch_setup.backend import aur as aur_mod
-from arch_setup.backend.privileged import user_in_group
-from arch_setup.backend.runner import (
+from distrotune.backend import aur as aur_mod
+from distrotune.backend.privileged import user_in_group
+from distrotune.backend.runner import (
     ExecutionPlan,
     PrivilegedBatch,
     PrivilegedTask,
     TaskLogger,
     UserStep,
 )
-from arch_setup.models.catalog import (
+from distrotune.models.catalog import (
     SERVICE_BLOCKS,
     ServiceBlock,
     get_installed_pacman_packages,
 )
-from arch_setup.ui.execution_dialog import ExecutionDialog
-from arch_setup.ui.pages import escape_label
+from distrotune.ui.execution_dialog import ExecutionDialog
+from distrotune.ui.pages import escape_label
 
 BLOCK_ACTIONS: dict[str, str] = {
     "virt_manager": "setup_virt_manager",

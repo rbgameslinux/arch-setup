@@ -244,7 +244,7 @@ class CommandRunner:
             raise RuntimeError("Já existe uma execução em andamento.")
 
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        log_path = Path(f"/tmp/arch-setup-{timestamp}.log")
+        log_path = Path(f"/tmp/distrotune-{timestamp}.log")
         ctx = _RunnerContext(log_path, callbacks)
         self._ctx = ctx
 
@@ -343,7 +343,7 @@ class CommandRunner:
             "tasks": [task.to_dict() for task in batch.tasks],
         }
 
-        fd, tmp_name = tempfile.mkstemp(prefix="arch-setup-manifest-", suffix=".json")
+        fd, tmp_name = tempfile.mkstemp(prefix="distrotune-manifest-", suffix=".json")
         manifest_path = Path(tmp_name)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:

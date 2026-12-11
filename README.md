@@ -1,17 +1,18 @@
-# Arch Setup — migração para app gráfico (Python/GTK4)
+# DistroTune — pós-instalação e ajustes no Arch Linux e derivados
 
-Coleção de scripts de pós-formatação do Arch Linux migrada para uma interface
-gráfica em **Python + GTK4 + Libadwaita (PyGObject)**. Tarefas privilegiadas
-usam **pkexec** (uma senha por lote); AUR, AppImages e fixes rodam na sessão do
-usuário, com **askpass gráfico** quando o sudo é necessário.
+Coleção de scripts de pós-instalação do Arch Linux (e derivados como CachyOS)
+migrada para uma interface gráfica em **Python + GTK4 + Libadwaita
+(PyGObject)**. Tarefas privilegiadas usam **pkexec** (uma senha por lote); AUR,
+AppImages e fixes rodam na sessão do usuário, com **askpass gráfico** quando o
+sudo é necessário.
 
-**Versão atual:** `v2.0.0-rc6` (release candidate da migração GTK4).
+**Versão atual:** `v2.1.0`.
 
 ## Como usar
 
 ```bash
-git clone https://github.com/rbgameslinux/arch-setup.git
-cd arch-setup
+git clone https://github.com/rbgameslinux/distrotune.git
+cd distrotune
 chmod +x run.sh   # se baixou por ZIP em vez de git clone
 ./run.sh
 ```
@@ -31,16 +32,17 @@ do sistema.
 ### Instalar como aplicativo do sistema (Arch/CachyOS)
 
 O diretório `packaging/` traz o PKGBUILD e um script que monta o pacote. O
-pacote instala o programa em `/usr/lib/arch-setup`, o comando `arch-setup`, o
+pacote instala o programa em `/usr/lib/distrotune`, o comando `distrotune`, o
 atalho no menu e o ícone:
 
 ```bash
 ./packaging/build.sh
-sudo pacman -U dist/arch-setup-2.0.0rc6-1-any.pkg.tar.zst
+sudo pacman -U dist/distrotune-2.1.0-1-any.pkg.tar.zst
 ```
 
-Depois de instalar, procure por **Arch Setup** no menu ou rode `arch-setup`.
-Para remover: `sudo pacman -R arch-setup`.
+Depois de instalar, procure por **DistroTune** no menu ou rode `distrotune`.
+O comando antigo `arch-setup` continua funcionando como atalho por uma versão.
+Para remover: `sudo pacman -R distrotune`.
 
 Dependências: `python`, `python-gobject`, `gtk4`, `libadwaita` e `polkit`.
 Opcionais: `cachyos-settings` (scripts do EAC-V2), `appstream` +
@@ -52,7 +54,7 @@ Opcionais: `cachyos-settings` (scripts do EAC-V2), `appstream` +
 ./scripts/install-desktop-entry.sh
 ```
 
-Cria `~/.local/share/applications/io.github.rbgameslinux.ArchSetup.desktop`
+Cria `~/.local/share/applications/io.github.rbgameslinux.DistroTune.desktop`
 apontando para o `run.sh` desta pasta, com `Terminal=false`. Como é um `.desktop`
 padrão XDG, o atalho aparece no menu do KDE, do XFCE/Thunar, do GNOME etc. Use
 o atalho em vez de depender do duplo clique no `run.sh`: cada gerenciador de
@@ -94,8 +96,8 @@ num editor). Se a pasta for movida ou apagada, o atalho deixa de funcionar.
   página EAC** com o aviso “Você voltou do firmware” e o botão para continuar
   o processo (eac-setup ou verificação). Inclui reinício no modo EAC, tudo via
   `pkexec`, com confirmação antes das ações que mexem no boot.
-- **Qualidade**: 136 testes automatizados; cada execução gera um log em
-  `/tmp/arch-setup-<data>-<hora>.log`.
+- **Qualidade**: 142 testes automatizados; cada execução gera um log em
+  `/tmp/distrotune-<data>-<hora>.log`.
 
 ### Loja completa (opcional)
 

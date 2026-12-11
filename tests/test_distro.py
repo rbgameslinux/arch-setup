@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from arch_setup.backend import distro
+from distrotune.backend import distro
 
 
 CACHYOS_RELEASE = """\

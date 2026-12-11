@@ -51,4 +51,4 @@ if ! check_deps; then
 fi
 
 export PYTHONPATH="${DIR}${PYTHONPATH:+:$PYTHONPATH}"
-exec python3 -m arch_setup "$@"
+exec python3 -m distrotune "$@"

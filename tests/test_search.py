@@ -9,7 +9,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arch_setup.backend import search as search_mod
+from distrotune.backend import search as search_mod
 
 
 class FakeLogger:

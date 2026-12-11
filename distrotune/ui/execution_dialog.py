@@ -7,8 +7,8 @@ from typing import Callable
 
 from gi.repository import Adw, GLib, Gtk
 
-from arch_setup.backend.runner import CommandRunner, ExecutionPlan, RunnerCallbacks
-from arch_setup.ui import escape_label
+from distrotune.backend.runner import CommandRunner, ExecutionPlan, RunnerCallbacks
+from distrotune.ui import escape_label
 
 
 class ExecutionDialog(Adw.Dialog):

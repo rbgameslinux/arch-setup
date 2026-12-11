@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from gi.repository import Adw, GLib, Gtk
 
-from arch_setup.backend import wallpapers as wallpapers_mod
-from arch_setup.backend.runner import ExecutionPlan, TaskLogger, UserStep
-from arch_setup.ui.execution_dialog import ExecutionDialog
+from distrotune.backend import wallpapers as wallpapers_mod
+from distrotune.backend.runner import ExecutionPlan, TaskLogger, UserStep
+from distrotune.ui.execution_dialog import ExecutionDialog
 
 
 class WallpapersPage(Adw.PreferencesPage):

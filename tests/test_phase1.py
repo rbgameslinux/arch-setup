@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 from gi.repository import GLib
 
-from arch_setup.backend import privileged
-from arch_setup.backend.runner import (
+from distrotune.backend import privileged
+from distrotune.backend.runner import (
     CommandRunner,
     ExecutionPlan,
     PrivilegedBatch,
@@ -24,7 +24,7 @@ from arch_setup.backend.runner import (
     TaskLogger,
     UserStep,
 )
-from arch_setup.models import catalog
+from distrotune.models import catalog
 
 
 class CatalogTests(unittest.TestCase):
@@ -116,7 +116,7 @@ class PrivilegedTests(unittest.TestCase):
 
         try:
             ok_proc = subprocess.run(
-                [sys.executable, "-m", "arch_setup.backend.privileged", "--dry-run", str(tf_path)],
+                [sys.executable, "-m", "distrotune.backend.privileged", "--dry-run", str(tf_path)],
                 capture_output=True,
                 text=True,
                 check=False,
@@ -125,7 +125,7 @@ class PrivilegedTests(unittest.TestCase):
             self.assertIn("@@STEP 1 1 CLI test", ok_proc.stdout)
 
             denied_proc = subprocess.run(
-                [sys.executable, "-m", "arch_setup.backend.privileged", str(tf_path)],
+                [sys.executable, "-m", "distrotune.backend.privileged", str(tf_path)],
                 capture_output=True,
                 text=True,
                 check=False,
@@ -257,9 +257,9 @@ class UISmokeTests(unittest.TestCase):
             gi.require_version("Gtk", "4.0")
             gi.require_version("Adw", "1")
             from gi.repository import Adw, Gtk
-            from arch_setup.main import ArchSetupApplication
-            from arch_setup.ui.execution_dialog import ExecutionDialog
-            from arch_setup.ui.window import ArchSetupWindow
+            from distrotune.main import DistroTuneApplication
+            from distrotune.ui.execution_dialog import ExecutionDialog
+            from distrotune.ui.window import DistroTuneWindow
         except Exception:
             self.skipTest("Sem display gráfico disponível neste ambiente")
             return
@@ -270,12 +270,12 @@ class UISmokeTests(unittest.TestCase):
 
         try:
             Adw.init()
-            app = ArchSetupApplication()
+            app = DistroTuneApplication()
             try:
                 app.register(None)  # evita aviso de janela antes do startup
             except Exception:
                 pass
-            win = ArchSetupWindow(application=app)
+            win = DistroTuneWindow(application=app)
             dlg = ExecutionDialog(ExecutionPlan(title="Smoke", stages=[]))
             self.assertIsNotNone(win)
             self.assertIsNotNone(dlg)

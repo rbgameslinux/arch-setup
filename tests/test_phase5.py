@@ -23,7 +23,7 @@ class Phase5Tests(unittest.TestCase):
         content = (ROOT / "scripts" / "install-desktop-entry.sh").read_text()
         self.assertIn("Terminal=false", content)
         self.assertIn('Exec="$RUNNER"', content)
-        self.assertIn("io.github.rbgameslinux.ArchSetup.desktop", content)
+        self.assertIn("io.github.rbgameslinux.DistroTune.desktop", content)
 
         runner = (ROOT / "run.sh").read_text()
         for expected in (

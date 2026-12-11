@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
-from arch_setup.backend import gearlever as gearlever_mod
-from arch_setup.backend.runner import TaskLogger
+from distrotune.backend import gearlever as gearlever_mod
+from distrotune.backend.runner import TaskLogger
 
 BIN_DIR = Path.home() / ".local" / "bin"
 APP_DIR = Path.home() / ".local" / "share" / "applications"
@@ -27,7 +27,7 @@ GH_API_BASE = "https://api.github.com/repos"
 GH_RELEASES_URL = GH_API_BASE + "/{repo}/releases/latest"
 GH_ALL_RELEASES_URL = GH_API_BASE + "/{repo}/releases"
 
-_UA = "arch-setup-gui/2.0 (https://github.com/rbgameslinux/arch-setup)"
+_UA = "distrotune-gui/2.0 (https://github.com/rbgameslinux/distrotune)"
 
 # Official Epic installer endpoint; redirect (~303) to the versioned CDN file.
 EPIC_APPIMAGE_URL = (
@@ -135,7 +135,7 @@ class AppImageMetadata:
 @contextmanager
 def _extracted(appimage: Path, logger: TaskLogger) -> Iterator[Path | None]:
     """Extrai o AppImage numa pasta temporária e devolve `squashfs-root`."""
-    tmp = Path(tempfile.mkdtemp(prefix="arch-setup-appimage-"))
+    tmp = Path(tempfile.mkdtemp(prefix="distrotune-appimage-"))
     try:
         proc = subprocess.run(
             [str(appimage), "--appimage-extract"],
@@ -537,7 +537,7 @@ StartupWMClass={wm_class}
         pass
 
 
-STAGING_DIR = Path(tempfile.gettempdir()) / "arch-setup-appimages"
+STAGING_DIR = Path(tempfile.gettempdir()) / "distrotune-appimages"
 
 
 def _dest_for(filename: str, *, use_gearlever: bool, logger: TaskLogger) -> Path:

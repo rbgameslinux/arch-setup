@@ -14,17 +14,17 @@ import threading
 
 from gi.repository import Adw, GLib, Gtk
 
-from arch_setup.backend import aur as aur_mod
-from arch_setup.backend import distro as distro_mod
-from arch_setup.backend import search as search_mod
-from arch_setup.backend.runner import (
+from distrotune.backend import aur as aur_mod
+from distrotune.backend import distro as distro_mod
+from distrotune.backend import search as search_mod
+from distrotune.backend.runner import (
     ExecutionPlan,
     PrivilegedBatch,
     PrivilegedTask,
     TaskLogger,
     UserStep,
 )
-from arch_setup.models.catalog import (
+from distrotune.models.catalog import (
     BASE_PACKAGES,
     ICON_FONT_PACKAGES,
     OPTIONAL_PACKAGES,
@@ -33,8 +33,8 @@ from arch_setup.models.catalog import (
     detect_cpu_cores,
     get_installed_pacman_packages,
 )
-from arch_setup.ui.execution_dialog import ExecutionDialog
-from arch_setup.ui.pages import escape_label
+from distrotune.ui.execution_dialog import ExecutionDialog
+from distrotune.ui.pages import escape_label
 
 
 class _CheckRow(Adw.ActionRow):

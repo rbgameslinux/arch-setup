@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from gi.repository import Adw, GLib, Gtk
 
-from arch_setup.backend import eac as eac_mod
-from arch_setup.ui.execution_dialog import ExecutionDialog
-from arch_setup.ui.pages import escape_label
+from distrotune.backend import eac as eac_mod
+from distrotune.ui.execution_dialog import ExecutionDialog
+from distrotune.ui.pages import escape_label
 
 _SETUP_WARNING = (
     "O comando roda com -y e não faz perguntas. Ele pode alterar as chaves "

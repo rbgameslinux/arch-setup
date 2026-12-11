@@ -24,23 +24,23 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from arch_setup.backend import appimages as appimages_mod
-from arch_setup.backend import aur as aur_mod
-from arch_setup.backend import gearlever as gearlever_mod
-from arch_setup.backend import store as store_mod
-from arch_setup.backend.runner import (
+from distrotune.backend import appimages as appimages_mod
+from distrotune.backend import aur as aur_mod
+from distrotune.backend import gearlever as gearlever_mod
+from distrotune.backend import store as store_mod
+from distrotune.backend.runner import (
     ExecutionPlan,
     PrivilegedBatch,
     PrivilegedTask,
     TaskLogger,
     UserStep,
 )
-from arch_setup.models.catalog import (
+from distrotune.models.catalog import (
     OPTIONAL_PACKAGES,
     PackageItem,
     detect_aur_helper,
 )
-from arch_setup.ui.execution_dialog import ExecutionDialog
+from distrotune.ui.execution_dialog import ExecutionDialog
 
 APPIMAGE_ICONS = {
     "heroic-games-launcher": "applications-games",

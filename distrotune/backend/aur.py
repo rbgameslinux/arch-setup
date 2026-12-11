@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from arch_setup.backend.runner import TaskLogger
+from distrotune.backend.runner import TaskLogger
 
 ASKPASS_SCRIPT = Path(__file__).resolve().parent.parent / "ui" / "askpass.py"
 

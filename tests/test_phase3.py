@@ -6,9 +6,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arch_setup.backend.runner import PrivilegedBatch, UserStep
-from arch_setup.models.catalog import SERVICE_BLOCKS
-from arch_setup.ui.pages import services as services_mod
+from distrotune.backend.runner import PrivilegedBatch, UserStep
+from distrotune.models.catalog import SERVICE_BLOCKS
+from distrotune.ui.pages import services as services_mod
 
 
 class FakeRow:
@@ -150,7 +150,7 @@ class ServicesUIRowsTests(unittest.TestCase):
             gi.require_version("Adw", "1")
             from gi.repository import Adw, Gtk
 
-            from arch_setup.ui.pages.services import ServicesPage
+            from distrotune.ui.pages.services import ServicesPage
         except Exception:
             self.skipTest("Sem display gráfico disponível neste ambiente")
             return

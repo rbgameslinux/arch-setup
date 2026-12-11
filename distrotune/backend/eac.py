@@ -15,8 +15,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from arch_setup.backend import distro as distro_mod
-from arch_setup.backend.runner import ExecutionPlan, PrivilegedBatch, PrivilegedTask
+from distrotune.backend import distro as distro_mod
+from distrotune.backend.runner import ExecutionPlan, PrivilegedBatch, PrivilegedTask
 
 EFI_GLOBAL_GUID = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
 EFIVAR_DIR = Path("/sys/firmware/efi/efivars")
@@ -197,13 +197,47 @@ def parse_status_log(text: str) -> bool | None:
 # a página avisa que ficou uma etapa pendente e oferece o próximo passo.
 
 RESUME_MAX_AGE = 6 * 60 * 60  # 6 horas
+LEGACY_STATE_DIR = "arch-setup"
+
+
+def _state_root() -> Path:
+    base = os.environ.get("XDG_STATE_HOME", "").strip()
+    return Path(base) if base else Path.home() / ".local" / "state"
 
 
 def resume_file() -> Path:
     """Caminho do marcador de retomada (respeita XDG_STATE_HOME)."""
-    base = os.environ.get("XDG_STATE_HOME", "").strip()
-    root = Path(base) if base else Path.home() / ".local" / "state"
-    return root / "arch-setup" / "eac-resume.json"
+    return _state_root() / "distrotune" / "eac-resume.json"
+
+
+def legacy_resume_file() -> Path:
+    """Caminho antigo do marcador, lido durante a migração para DistroTune."""
+    return _state_root() / LEGACY_STATE_DIR / "eac-resume.json"
+
+
+def _remove_marker(path: Path) -> None:
+    try:
+        path.unlink()
+    except OSError:
+        pass
+
+
+def _load_resume(path: Path, max_age: float) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        return None
+    except ValueError:
+        _remove_marker(path)
+        return None
+    created = data.get("created") if isinstance(data, dict) else None
+    if not isinstance(created, (int, float)) or isinstance(created, bool):
+        _remove_marker(path)
+        return None
+    if time.time() - created > max_age:
+        _remove_marker(path)
+        return None
+    return data
 
 
 def write_resume() -> None:
@@ -219,31 +253,32 @@ def write_resume() -> None:
 
 
 def read_resume(max_age: float = RESUME_MAX_AGE) -> dict | None:
-    """Devolve o marcador pendente; ignora e remove os já vencidos."""
+    """Devolve o marcador pendente; migra o antigo do arch-setup se existir."""
     path = resume_file()
+    data = _load_resume(path, max_age)
+    if data is not None:
+        return data
+
+    legacy = legacy_resume_file()
+    data = _load_resume(legacy, max_age)
+    if data is None:
+        return None
+
+    # Migração suave: quem reiniciou no firmware pelo nome antigo não perde
+    # a retomada.
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(legacy.read_text(encoding="utf-8"), encoding="utf-8")
+        legacy.unlink()
     except OSError:
-        return None
-    except ValueError:
-        clear_resume()
-        return None
-    created = data.get("created") if isinstance(data, dict) else None
-    if not isinstance(created, (int, float)) or isinstance(created, bool):
-        clear_resume()
-        return None
-    if time.time() - created > max_age:
-        clear_resume()
-        return None
+        pass
     return data
 
 
 def clear_resume() -> None:
-    """Remove o marcador (etapa concluída ou dispensada)."""
-    try:
-        resume_file().unlink()
-    except OSError:
-        pass
+    """Remove o marcador novo e o antigo (etapa concluída ou dispensada)."""
+    _remove_marker(resume_file())
+    _remove_marker(legacy_resume_file())
 
 
 def read_efivar_bool(name: str, base: Path = EFIVAR_DIR) -> bool | None:

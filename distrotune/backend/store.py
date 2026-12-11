@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Iterable
 
-from arch_setup.models.catalog import get_installed_pacman_packages
+from distrotune.models.catalog import get_installed_pacman_packages
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
@@ -711,7 +711,7 @@ def search_packages(
     if not cleaned or len(cleaned) > 100:
         return []
 
-    from arch_setup.backend import search as search_mod
+    from distrotune.backend import search as search_mod
 
     catalog = load_catalog()
     local = _rank_results(
@@ -758,7 +758,7 @@ def search_packages(
 def icon_cache_dir() -> Path:
     base = os.environ.get("XDG_CACHE_HOME")
     root = Path(base) if base else Path.home() / ".cache"
-    path = root / "arch-setup" / "store-icons"
+    path = root / "distrotune" / "store-icons"
     path.mkdir(parents=True, exist_ok=True)
     return path
 

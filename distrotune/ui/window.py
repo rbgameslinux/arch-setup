@@ -4,18 +4,18 @@ from __future__ import annotations
 
 from gi.repository import Adw, Gio, Gtk
 
-from arch_setup import APP_NAME
-from arch_setup.backend import eac as eac_mod
-from arch_setup.models.catalog import NAV_SECTIONS, NavSection, detect_environment_summary
-from arch_setup.ui.pages.eac import EacPage
-from arch_setup.ui.pages.fixes import FixesPage
-from arch_setup.ui.pages.packages import PackagesPage
-from arch_setup.ui.pages.services import ServicesPage
-from arch_setup.ui.pages.store import AddRemovePage
-from arch_setup.ui.pages.wallpapers import WallpapersPage
+from distrotune import APP_NAME
+from distrotune.backend import eac as eac_mod
+from distrotune.models.catalog import NAV_SECTIONS, NavSection, detect_environment_summary
+from distrotune.ui.pages.eac import EacPage
+from distrotune.ui.pages.fixes import FixesPage
+from distrotune.ui.pages.packages import PackagesPage
+from distrotune.ui.pages.services import ServicesPage
+from distrotune.ui.pages.store import AddRemovePage
+from distrotune.ui.pages.wallpapers import WallpapersPage
 
 
-class ArchSetupWindow(Adw.ApplicationWindow):
+class DistroTuneWindow(Adw.ApplicationWindow):
     """Primary window with sidebar navigation and stacked pages."""
 
     def __init__(self, **kwargs: object) -> None:
@@ -68,7 +68,7 @@ class ArchSetupWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
 
         menu_model = Gio.Menu()
-        menu_model.append("Sobre o Arch Setup", "app.about")
+        menu_model.append("Sobre o DistroTune", "app.about")
         menu_model.append("Sair", "app.quit")
 
         menu_button = Gtk.MenuButton()

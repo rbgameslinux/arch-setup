@@ -6,7 +6,7 @@ senha para chamar sudo. Exibe um Adw.Dialog minimal de senha e imprime
 o resultado no stdout para que o sudo o capture.
 
 Uso (definido pelo backend/aur.py antes de chamar o helper AUR):
-    export SUDO_ASKPASS=/path/to/arch_setup/ui/askpass.py
+    export SUDO_ASKPASS=/path/to/distrotune/ui/askpass.py
     sudo -A ...
 """
 
@@ -24,7 +24,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 def run_askpass(prompt: str) -> int:
     """Display a password dialog and print the entered password to stdout."""
-    app = Adw.Application(application_id="io.github.rbgameslinux.ArchSetup.AskPass")
+    app = Adw.Application(application_id="io.github.rbgameslinux.DistroTune.AskPass")
     result_holder: dict[str, object] = {"password": None, "exit_code": 1}
 
     def on_activate(_application: Adw.Application) -> None:

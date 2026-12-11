@@ -483,7 +483,7 @@ def execute_manifest(manifest: dict[str, Any], *, dry_run: bool = False) -> None
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Arch Setup privileged worker")
+    parser = argparse.ArgumentParser(description="DistroTune privileged worker")
     parser.add_argument("manifest", help="Caminho para o arquivo JSON de tarefas")
     parser.add_argument(
         "--dry-run",

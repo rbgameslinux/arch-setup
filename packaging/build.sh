@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Monta o pacote Arch/CachyOS do Arch Setup em dist/.
+# Monta o pacote Arch/CachyOS do DistroTune em dist/.
 # Uso: ./packaging/build.sh
 
 set -euo pipefail
@@ -8,7 +8,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 OUT="${OUT_DIR:-$ROOT/dist}"
 
-app_version="$(sed -n 's/^APP_VERSION = "\(.*\)"$/\1/p' "$ROOT/arch_setup/__init__.py")"
+app_version="$(sed -n 's/^APP_VERSION = "\(.*\)"$/\1/p' "$ROOT/distrotune/__init__.py")"
 pkg_version="$(sed -n 's/^pkgver=//p' "$DIR/PKGBUILD")"
 expected="${app_version//-/}"
 
@@ -28,17 +28,18 @@ if [ "$(id -u)" -eq 0 ]; then
     exit 1
 fi
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/arch-setup-pkg.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/distrotune-pkg.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 mkdir -p "$work/src" "$OUT"
 
 # Copia apenas o que entra no pacote e nos testes (sem .git, logs ou caches).
-cp -a "$ROOT/arch_setup" "$ROOT/tests" "$ROOT/scripts" "$ROOT/LICENSE" \
+cp -a "$ROOT/distrotune" "$ROOT/tests" "$ROOT/scripts" "$ROOT/LICENSE" \
    "$ROOT/README.md" "$ROOT/run.sh" "$ROOT/.gitignore" "$work/src/"
-cp "$DIR/PKGBUILD" "$DIR/arch-setup" \
-   "$DIR/io.github.rbgameslinux.ArchSetup.desktop" \
-   "$DIR/io.github.rbgameslinux.ArchSetup.svg" \
+cp -a "$DIR" "$work/src/packaging"
+cp "$DIR/PKGBUILD" "$DIR/distrotune-launcher" \
+   "$DIR/io.github.rbgameslinux.DistroTune.desktop" \
+   "$DIR/io.github.rbgameslinux.DistroTune.svg" \
    "$work/src/"
 find "$work/src" -type d -name '__pycache__' -prune -exec rm -rf {} +
 find "$work/src" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete

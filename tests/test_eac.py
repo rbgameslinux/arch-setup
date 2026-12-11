@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import call, patch
 
-from arch_setup.backend import eac, privileged
-from arch_setup.models.catalog import NAV_SECTIONS
+from distrotune.backend import eac, privileged
+from distrotune.models.catalog import NAV_SECTIONS
 
 
 class EfivarTests(unittest.TestCase):
@@ -224,12 +224,18 @@ class ResumeMarkerTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self._original_resume_file = eac.resume_file
+        self._original_legacy_resume_file = eac.legacy_resume_file
         self.path = (
+            Path(self._tmp.name) / "distrotune" / "eac-resume.json"
+        )
+        self.legacy_path = (
             Path(self._tmp.name) / "arch-setup" / "eac-resume.json"
         )
-        patcher = patch.object(eac, "resume_file", return_value=self.path)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for name in ("resume_file", "legacy_resume_file"):
+            path = self.path if name == "resume_file" else self.legacy_path
+            patcher = patch.object(eac, name, return_value=path)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_write_read_clear(self) -> None:
         self.assertIsNone(eac.read_resume())
@@ -260,8 +266,29 @@ class ResumeMarkerTests(unittest.TestCase):
         with patch.dict(os.environ, {"XDG_STATE_HOME": "/tmp/xdg-state"}):
             self.assertEqual(
                 self._original_resume_file(),
+                Path("/tmp/xdg-state/distrotune/eac-resume.json"),
+            )
+            self.assertEqual(
+                self._original_legacy_resume_file(),
                 Path("/tmp/xdg-state/arch-setup/eac-resume.json"),
             )
+
+    def test_legacy_marker_is_migrated(self) -> None:
+        self.legacy_path.parent.mkdir(parents=True)
+        self.legacy_path.write_text(
+            '{"created": %f}' % time.time(), encoding="utf-8"
+        )
+        self.assertIsNotNone(eac.read_resume())
+        self.assertTrue(self.path.exists())
+        self.assertFalse(self.legacy_path.exists())
+
+    def test_clear_removes_legacy_marker_too(self) -> None:
+        self.legacy_path.parent.mkdir(parents=True)
+        self.legacy_path.write_text(
+            '{"created": %f}' % time.time(), encoding="utf-8"
+        )
+        eac.clear_resume()
+        self.assertFalse(self.legacy_path.exists())
 
 
 class PrivilegedEacTests(unittest.TestCase):

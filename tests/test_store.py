@@ -7,10 +7,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from arch_setup.backend import appimages as appimages_mod
-from arch_setup.backend import gearlever as gearlever_mod
-from arch_setup.backend import privileged
-from arch_setup.backend import store as store_mod
+from distrotune.backend import appimages as appimages_mod
+from distrotune.backend import gearlever as gearlever_mod
+from distrotune.backend import privileged
+from distrotune.backend import store as store_mod
 
 
 class _Logger:
@@ -152,7 +152,7 @@ class StorePlanTests(unittest.TestCase):
             gi.require_version("Adw", "1")
             from gi.repository import Adw, Gtk
 
-            from arch_setup.ui.pages.store import AddRemovePage
+            from distrotune.ui.pages.store import AddRemovePage
         except Exception:
             self.skipTest("Sem display gráfico disponível neste ambiente")
             return

@@ -16,7 +16,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
-_UA = "arch-setup-gui/2.0 (https://github.com/rbgameslinux/arch-setup)"
+_UA = "distrotune-gui/2.0 (https://github.com/rbgameslinux/distrotune)"
 _AUR_RPC = "https://aur.archlinux.org/rpc/v5/search/{query}?by=name-desc"
 _PACMAN_TIMEOUT = 20
 _AUR_TIMEOUT = 20

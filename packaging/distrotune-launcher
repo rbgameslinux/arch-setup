@@ -1,0 +1,10 @@
+#!/bin/sh
+# Inicializador do DistroTune instalado no sistema.
+# As ações que exigem root continuam sendo pedidas via pkexec pelo próprio app.
+if [ "$(id -u)" -eq 0 ]; then
+    echo "[ERRO] Não execute o DistroTune como root. O app pedirá permissão via pkexec quando necessário." >&2
+    exit 1
+fi
+
+export PYTHONPATH="/usr/lib/distrotune${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m distrotune "$@"

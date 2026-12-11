@@ -11,8 +11,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from arch_setup.backend import fixes as fixes_mod
-from arch_setup.backend import wallpapers as wallpapers_mod
+from distrotune.backend import fixes as fixes_mod
+from distrotune.backend import wallpapers as wallpapers_mod
 
 
 class FakeLogger:

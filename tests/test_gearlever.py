@@ -10,9 +10,9 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from arch_setup.backend import appimages as appimages_mod
-from arch_setup.backend import gearlever as gearlever_mod
-from arch_setup.models.catalog import OPTIONAL_PACKAGES
+from distrotune.backend import appimages as appimages_mod
+from distrotune.backend import gearlever as gearlever_mod
+from distrotune.models.catalog import OPTIONAL_PACKAGES
 
 
 class FakeLogger:
@@ -519,7 +519,7 @@ class GearLeverUIPlanTests(unittest.TestCase):
             gi.require_version("Adw", "1")
             from gi.repository import Adw, Gtk
 
-            from arch_setup.ui.pages.store import AddRemovePage
+            from distrotune.ui.pages.store import AddRemovePage
         except Exception:
             self.skipTest("Sem display gráfico disponível neste ambiente")
             return

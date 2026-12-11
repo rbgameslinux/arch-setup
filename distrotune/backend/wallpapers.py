@@ -8,7 +8,7 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-from arch_setup.backend.runner import TaskLogger
+from distrotune.backend.runner import TaskLogger
 
 WALLPAPERS_URL = (
     "https://drive.usercontent.google.com/download"
@@ -17,7 +17,7 @@ WALLPAPERS_URL = (
 DEST_DIR = Path.home() / "Wallpapers"
 TMP_TAR = Path("/tmp/rbgames-wallpapers.tar.gz")
 TMP_EXTRACT = Path("/tmp/rbgames-wallpapers-extract")
-_UA = "arch-setup-gui/2.0 (https://github.com/rbgameslinux/arch-setup)"
+_UA = "distrotune-gui/2.0 (https://github.com/rbgameslinux/distrotune)"
 _EXPECTED_SIZE = 1_200_000_000  # ~1.2 GB, usado quando o servidor não informa Content-Length
 _MAX_ATTEMPTS = 3
 

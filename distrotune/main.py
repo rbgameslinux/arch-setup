@@ -9,11 +9,11 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gio
 
-from arch_setup import APP_ID, APP_NAME, APP_VERSION
-from arch_setup.ui.window import ArchSetupWindow
+from distrotune import APP_ID, APP_NAME, APP_VERSION
+from distrotune.ui.window import DistroTuneWindow
 
 
-class ArchSetupApplication(Adw.Application):
+class DistroTuneApplication(Adw.Application):
     """Main Adw.Application managing window lifecycle and global actions."""
 
     def __init__(self) -> None:
@@ -37,7 +37,7 @@ class ArchSetupApplication(Adw.Application):
     def do_activate(self) -> None:
         win = self.get_active_window()
         if win is None:
-            win = ArchSetupWindow(application=self)
+            win = DistroTuneWindow(application=self)
         win.present()
 
     def _on_about(self, *_args: object) -> None:
@@ -45,7 +45,7 @@ class ArchSetupApplication(Adw.Application):
             application_name=APP_NAME,
             version=APP_VERSION,
             developer_name="rbgameslinux",
-            website="https://github.com/rbgameslinux/arch-setup",
+            website="https://github.com/rbgameslinux/distrotune",
             comments="Interface gráfica GTK4/Libadwaita para pós-formatação e ajustes no Arch Linux.",
             application_icon=APP_ID,
         )
@@ -53,5 +53,5 @@ class ArchSetupApplication(Adw.Application):
 
 
 def main(argv: list[str] | None = None) -> int:
-    app = ArchSetupApplication()
+    app = DistroTuneApplication()
     return app.run(argv)

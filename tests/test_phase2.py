@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from arch_setup.backend import aur as aur_mod
-from arch_setup.backend import appimages as appimages_mod
-from arch_setup.backend.search import PackageResult
-from arch_setup.models.catalog import (
+from distrotune.backend import aur as aur_mod
+from distrotune.backend import appimages as appimages_mod
+from distrotune.backend.search import PackageResult
+from distrotune.models.catalog import (
     OPTIONAL_PACKAGES,
     ICON_FONT_PACKAGES,
     PackageItem,
@@ -86,7 +86,7 @@ class AurBackendTests(unittest.TestCase):
         aur_mod.install_electron29_bin(helper="paru", logger=logger)
         self.assertIn("electron29-bin", logger.last_cmd)
 
-    @patch("arch_setup.backend.aur.shutil.which", return_value=None)
+    @patch("distrotune.backend.aur.shutil.which", return_value=None)
     def test_install_aur_helper_clone_failure(self, _mock_which: object) -> None:
         logger = FakeLogger()
         logger.set_cmd_return(1)
@@ -97,7 +97,7 @@ class AurBackendTests(unittest.TestCase):
         )
         self.assertTrue(any("base-devel" in line for line in logger.lines))
 
-    @patch("arch_setup.backend.aur.shutil.which", return_value="/usr/bin/yay")
+    @patch("distrotune.backend.aur.shutil.which", return_value="/usr/bin/yay")
     def test_install_aur_helper_falls_back_to_source(self, _mock_which: object) -> None:
         logger = FakeLogger()
         # clone/makepkg de yay-bin falham; clone/makepkg de yay funcionam.
@@ -126,20 +126,20 @@ class AppImagesBackendTests(unittest.TestCase):
         self.assertIn("zapzap", appimages_mod.APPIMAGE_INSTALLERS)
         self.assertIn("protonup-qt", appimages_mod.APPIMAGE_INSTALLERS)
 
-    @patch("arch_setup.backend.appimages._http_get", side_effect=Exception("no network"))
+    @patch("distrotune.backend.appimages._http_get", side_effect=Exception("no network"))
     def test_install_heroic_fails_gracefully(self, _mock: object) -> None:
         logger = FakeLogger()
         ok = appimages_mod.install_heroic(logger)
         self.assertFalse(ok)
         self.assertTrue(any("Falha" in l for l in logger.lines))
 
-    @patch("arch_setup.backend.appimages._github_latest_appimage", return_value=None)
+    @patch("distrotune.backend.appimages._github_latest_appimage", return_value=None)
     def test_install_zapzap_no_url(self, _mock: object) -> None:
         logger = FakeLogger()
         ok = appimages_mod.install_zapzap(logger)
         self.assertFalse(ok)
 
-    @patch("arch_setup.backend.appimages._github_latest_appimage", return_value=None)
+    @patch("distrotune.backend.appimages._github_latest_appimage", return_value=None)
     def test_install_protonup_qt_no_url(self, _mock: object) -> None:
         logger = FakeLogger()
         ok = appimages_mod.install_protonup_qt(logger)
@@ -193,7 +193,7 @@ class PackagesUIRowsTests(unittest.TestCase):
             gi.require_version("Adw", "1")
             from gi.repository import Adw, Gtk
 
-            from arch_setup.ui.pages.packages import PackagesPage
+            from distrotune.ui.pages.packages import PackagesPage
         except Exception:
             self.skipTest("Sem display gráfico disponível neste ambiente")
             return
@@ -251,7 +251,7 @@ class PackagesUIRowsTests(unittest.TestCase):
             gi.require_version("Adw", "1")
             from gi.repository import Adw, Gtk
 
-            from arch_setup.ui.pages.packages import PackagesPage
+            from distrotune.ui.pages.packages import PackagesPage
         except Exception:
             self.skipTest("Sem display gráfico disponível neste ambiente")
             return
